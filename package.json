@@ -9,7 +9,7 @@
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "seed:doctor": "tsx scripts/seed-doctor.ts"
+    "seed:doctor": "node --env-file=.env.local node_modules/.bin/tsx scripts/seed-doctor.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
