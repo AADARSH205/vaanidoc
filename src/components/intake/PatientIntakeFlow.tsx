@@ -37,10 +37,7 @@ export function PatientIntakeFlow({
   const copy = getPatientCopy(language);
 
   useEffect(() => {
-    if (initialSubmittedCode) {
-      setLoading(false);
-      return;
-    }
+    if (initialSubmittedCode) return;
     let active = true;
     (async () => {
       try {
