@@ -11,7 +11,7 @@ export default function HomePage() {
   const { isDemoMode } = getRuntimeMode();
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-hidden">
       {isDemoMode && <DemoModeBanner />}
 
       <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
@@ -41,7 +41,7 @@ export default function HomePage() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-10 sm:py-16 space-y-16">
         <section className="grid gap-10 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 min-w-0 space-y-5">
             <p className="text-sm font-medium text-[var(--brand-primary)]">
               Pre-consultation voice intake for clinics in India
             </p>
@@ -70,7 +70,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div id="walkthrough" className="lg:col-span-7">
+          <div id="walkthrough" className="lg:col-span-7 min-w-0">
             <InteractiveIntakePreview />
           </div>
         </section>

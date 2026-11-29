@@ -11,6 +11,7 @@ import type {
   PatientLanguage,
 } from "@/lib/clinical/types";
 import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
+import { formatClinicTimestamp } from "@/lib/format-date";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
@@ -346,7 +347,7 @@ export function DoctorDashboardClient({
 
                     <div className="shrink-0 flex flex-col items-end gap-2">
                       <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                        {new Date(c.created_at).toLocaleString()}
+                        {formatClinicTimestamp(c.created_at)}
                       </span>
                       <ChevronRight
                         className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] transition-colors"

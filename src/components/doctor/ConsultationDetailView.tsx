@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
+import { formatClinicTimestamp } from "@/lib/format-date";
 import type {
   ConsultationDetail,
   DoctorLanguage,
@@ -172,7 +173,7 @@ export function ConsultationDetailView({
               <p className="text-xs text-[var(--text-muted)] tabular-nums mt-0.5">
                 Patient confirmed:{" "}
                 {detail.patient_confirmed_at
-                  ? new Date(detail.patient_confirmed_at).toLocaleString()
+                  ? formatClinicTimestamp(detail.patient_confirmed_at)
                   : "Not recorded"}
               </p>
             </div>
@@ -465,7 +466,7 @@ export function ConsultationDetailView({
                       <span className="font-medium text-[var(--text-primary)]">
                         {n.doctor_name || doctor.full_name}
                       </span>
-                      <span className="tabular-nums">{new Date(n.created_at).toLocaleString()}</span>
+                      <span className="tabular-nums">{formatClinicTimestamp(n.created_at)}</span>
                     </div>
                     <p className="text-sm sm:text-base text-[var(--text-primary)] whitespace-pre-wrap">
                       {n.note_text}
@@ -480,7 +481,7 @@ export function ConsultationDetailView({
             <div className="rounded-xl bg-[var(--pine-tint)] border border-[var(--pine-border)] p-3 text-xs font-medium text-[var(--pine-ink)] flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span className="tabular-nums">
-                Reviewed on {new Date(detail.reviewed_at).toLocaleString()}
+                Reviewed on {formatClinicTimestamp(detail.reviewed_at)}
               </span>
             </div>
           )}

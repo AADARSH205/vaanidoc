@@ -143,8 +143,8 @@ export function InteractiveIntakePreview() {
   const note = active.doctorNotes[doctorLang];
 
   return (
-    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_6px_24px_rgba(17,24,39,0.05)] overflow-hidden">
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="w-full max-w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_6px_24px_rgba(17,24,39,0.05)] overflow-hidden">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Synthetic outpatient examples" className="flex flex-wrap gap-1.5">
           {SCENARIOS.map((item, idx) => {
             const selected = idx === scenarioIdx;
@@ -179,7 +179,7 @@ export function InteractiveIntakePreview() {
         </div>
       </div>
 
-      <div className="border-b border-[var(--border-hairline)] px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
+      <div className="border-b border-[var(--border-hairline)] px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center gap-1.5">
         {(
           [
             { id: "spoken", label: "1. Corrected transcript" },
@@ -193,7 +193,7 @@ export function InteractiveIntakePreview() {
               key={tab.id}
               type="button"
               onClick={() => setStage(tab.id)}
-              className={`min-h-[32px] whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 isCurrent
                   ? "bg-[var(--brand-tint)] text-[var(--brand-accent-ink)]"
                   : "text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"

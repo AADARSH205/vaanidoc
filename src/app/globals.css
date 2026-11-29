@@ -72,8 +72,8 @@ h4 {
 
 @keyframes content-enter {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.94;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -82,7 +82,7 @@ h4 {
 }
 
 .animate-enter {
-  animation: content-enter 320ms var(--ease-ui) both;
+  animation: content-enter 160ms var(--ease-ui) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
