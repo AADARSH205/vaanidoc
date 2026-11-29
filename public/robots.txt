@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Allow: /intake
+Allow: /llms.txt
+Allow: /sitemap.xml
+Disallow: /api/
+Disallow: /doctor
+
+User-agent: ChatGPT-User
+Allow: /
+Allow: /intake
+Allow: /llms.txt
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /intake
+Allow: /llms.txt
+
+User-agent: GPTBot
+Allow: /
+Allow: /intake
+Allow: /llms.txt
+
+Sitemap: https://vaanidoc-lac.vercel.app/sitemap.xml

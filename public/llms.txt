@@ -1,0 +1,21 @@
+# VaaniDoc
+
+> Multilingual pre-consultation voice intake assistant for outpatient clinics in India, supporting Marathi, Hindi, and English.
+
+## Overview
+VaaniDoc helps patients describe their symptoms naturally in **Marathi**, **Hindi**, or **English** before seeing a doctor. Patients review and edit every captured word, answer one clinician-approved follow-up question at a time, listen to audio readback, and explicitly confirm before submission. Authorized clinicians view structured, non-diagnostic summaries translated into their preferred language (**English**, **Hindi**, or **Marathi**) alongside the patient's preserved original words and correction history.
+
+## When to Use
+- Pre-visit outpatient symptom capture across Marathi, Hindi, and English.
+- Side-by-side verification of patient-reported complaints, follow-up answers, and structured clinical summaries.
+
+## Public Routes
+- `/` — Product overview, 3-step patient journey (Speak, Verify, Share), interactive synthetic demo walkthrough, and privacy/safety explanation.
+- `/intake` — Patient intake flow (Language selection -> Initial consent -> 16kHz PCM voice / text input -> Transcript review -> Follow-up questions with TTS audio -> Review & edit -> Final confirmation).
+- `/doctor/login` — Authenticated clinician portal sign-in (clinic-scoped access via Supabase Row Level Security).
+
+## Clinical Safety & Privacy Boundaries
+- VaaniDoc never diagnoses, prescribes, or autonomously triages patients.
+- Structured summaries distinguish `Reported`, `No`, `Unknown`, and `Not reported`.
+- Raw microphone audio is not stored after transcription by default; only verified text is persisted.
+- All sample walkthrough records (`VD-DEM001`, `VD-HN2074`, `VD-UR9150`, `VD-MR6391`, `VD-MR8420`, `VD-EN3019`) are synthetic demonstration data.

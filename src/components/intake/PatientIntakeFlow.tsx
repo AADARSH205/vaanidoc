@@ -42,7 +42,7 @@ export function PatientIntakeFlow({
   const [showRerecordMic, setShowRerecordMic] = useState(false);
   const [submittedCode, setSubmittedCode] = useState<string | null>(initialSubmittedCode);
   const [isDemoMode, setIsDemoMode] = useState(initialDemoMode);
-  const [loading, setLoading] = useState(!initialSubmittedCode);
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loadingQuestionAudio, setLoadingQuestionAudio] = useState(false);
   const [questionAudioFailed, setQuestionAudioFailed] = useState(false);
