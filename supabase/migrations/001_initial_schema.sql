@@ -108,17 +108,20 @@ alter table public.doctor_notes enable row level security;
 alter table public.audit_logs enable row level security;
 
 -- Doctor policies (authenticated users present in doctor_profiles for matching clinic_id)
+drop policy if exists "doctors_read_own_profile" on public.doctor_profiles;
 create policy "doctors_read_own_profile"
   on public.doctor_profiles for select
   to authenticated
   using (auth.uid() = user_id);
 
+drop policy if exists "doctors_update_own_profile" on public.doctor_profiles;
 create policy "doctors_update_own_profile"
   on public.doctor_profiles for update
   to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+drop policy if exists "doctors_read_clinic_consultations" on public.consultations;
 create policy "doctors_read_clinic_consultations"
   on public.consultations for select
   to authenticated
@@ -130,6 +133,7 @@ create policy "doctors_read_clinic_consultations"
     )
   );
 
+drop policy if exists "doctors_update_clinic_review_status" on public.consultations;
 create policy "doctors_update_clinic_review_status"
   on public.consultations for update
   to authenticated
@@ -147,6 +151,7 @@ create policy "doctors_update_clinic_review_status"
     )
   );
 
+drop policy if exists "doctors_read_clinic_answers" on public.consultation_answers;
 create policy "doctors_read_clinic_answers"
   on public.consultation_answers for select
   to authenticated
@@ -160,6 +165,7 @@ create policy "doctors_read_clinic_answers"
     )
   );
 
+drop policy if exists "doctors_read_clinic_corrections" on public.correction_history;
 create policy "doctors_read_clinic_corrections"
   on public.correction_history for select
   to authenticated
@@ -173,6 +179,7 @@ create policy "doctors_read_clinic_corrections"
     )
   );
 
+drop policy if exists "doctors_read_clinic_notes" on public.doctor_notes;
 create policy "doctors_read_clinic_notes"
   on public.doctor_notes for select
   to authenticated
@@ -185,6 +192,7 @@ create policy "doctors_read_clinic_notes"
     )
   );
 
+drop policy if exists "doctors_insert_clinic_notes" on public.doctor_notes;
 create policy "doctors_insert_clinic_notes"
   on public.doctor_notes for insert
   to authenticated
