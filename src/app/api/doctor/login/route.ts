@@ -7,22 +7,24 @@ import {
 import { getIntakeRepository } from "@/lib/db/repository";
 import { createSupabaseServerAuthClient } from "@/lib/db/supabase-server";
 import { getRuntimeMode } from "@/lib/env";
-import { handleRouteError } from "@/lib/http/route-errors";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { handleRouteError, parseJsonBody } from "@/lib/http/route-errors";
 
 const LoginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(256),
 });
 
 export async function POST(req: NextRequest) {
   try {
-    const body = LoginSchema.parse(await req.json());
+    enforceRateLimit(req, "doctor:login", 15, 5 * 60_000);
+    const body = LoginSchema.parse(await parseJsonBody(req));
     const mode = getRuntimeMode();
     const repo = getIntakeRepository();
 
     if (!mode.hasLiveSupabase) {
       if (!verifyDemoCredentials(body.email, body.password)) {
-        return NextResponse.json({ error: "Invalid demo doctor credentials." }, { status: 401 });
+        return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
       }
       const profile = await repo.getDoctorProfile("00000000-0000-4000-8000-00000000d0c1");
       if (!profile) {

@@ -1,19 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f8fafc;
+  /* Clinical Porcelain & Cobalt Ink Design System */
+  --bg-canvas: #f4f5f7;
   --bg-surface: #ffffff;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --border-subtle: #cbd5e1;
-  --brand-primary: #0f766e;
-  --brand-primary-hover: #0d625b;
-  --brand-accent: #0369a1;
-  --status-uncertain-bg: #fef3c7;
-  --status-uncertain-ink: #92400e;
+  --bg-raised: #ebeef3;
+  --border-hairline: rgba(17, 24, 39, 0.1);
+  --border-strong: rgba(17, 24, 39, 0.18);
+
+  --text-primary: #111827;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+
+  /* Brand Accent: Deep Clinical Cobalt */
+  --brand-primary: #134e96;
+  --brand-primary-hover: #0e3b73;
+  --brand-tint: #ebf2fa;
+  --brand-tint-border: #c5d9f0;
+  --brand-accent-ink: #0e3b73;
+
+  /* Secondary Semantic Accent: Botanical Pine (Hindi & Reviewed states) */
+  --pine-primary: #1d6349;
+  --pine-hover: #154d38;
+  --pine-tint: #ecf6f1;
+  --pine-border: #c0dfd1;
+  --pine-ink: #134733;
+
+  /* Semantic Statuses */
+  --status-uncertain-bg: #fef8e7;
+  --status-uncertain-border: #e5c675;
+  --status-uncertain-ink: #7a4e0b;
+
   --status-emergency-bg: #fef2f2;
-  --status-emergency-ink: #b91c1c;
-  --doctor-surface: #f0fdfa;
+  --status-emergency-border: #e59898;
+  --status-emergency-ink: #991b1b;
+
+  /* Visually Separated Doctor Authored Surface */
+  --doctor-surface: #f7f9fc;
+  --doctor-border: #cad8ec;
+
+  /* Motion */
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -23,7 +50,7 @@ html {
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-noto-sans), var(--font-devanagari), var(--font-figtree), system-ui, sans-serif;
+  font-family: var(--font-ui), var(--font-devanagari), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -31,11 +58,31 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-figtree), var(--font-devanagari), system-ui, sans-serif;
+  font-family: var(--font-ui), var(--font-devanagari), system-ui, -apple-system, sans-serif;
 }
 
 .font-mono-id {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter {
+  animation: content-enter 320ms var(--ease-ui) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

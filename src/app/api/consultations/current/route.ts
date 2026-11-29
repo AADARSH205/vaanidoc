@@ -3,8 +3,8 @@ import { getPatientSessionFromRequest, hashSessionToken } from "@/lib/auth/patie
 import { getIntakeRepository } from "@/lib/db/repository";
 import { getRuntimeMode } from "@/lib/env";
 import { handleRouteError } from "@/lib/http/route-errors";
-import { getQuestionById } from "@/lib/clinical/question-bank";
-import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
+import { toSafeConsultationDetail } from "@/lib/http/sanitize-response";
+import { APPROVED_QUESTION_IDS, getQuestionById } from "@/lib/clinical/question-bank";
 
 export async function GET(req: NextRequest) {
   try {
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       : null;
 
     return NextResponse.json({
-      activeDraft: draft,
+      activeDraft: toSafeConsultationDetail(draft),
       nextQuestion,
       isDemoMode: mode.isDemoMode,
     });

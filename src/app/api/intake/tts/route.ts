@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { synthesizeSummarySpeech } from "@/lib/ai/gemini-intake";
 import { getIntakeRepository } from "@/lib/db/repository";
-import { handleRouteError, requirePatientTokenHash } from "@/lib/http/route-errors";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { handleRouteError, parseJsonBody, requirePatientTokenHash } from "@/lib/http/route-errors";
 
 const TtsSchema = z.object({
   consultationId: z.string().uuid(),
@@ -10,8 +11,9 @@ const TtsSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    enforceRateLimit(req, "intake:tts", 30, 60_000);
     const tokenHash = requirePatientTokenHash(req);
-    const body = TtsSchema.parse(await req.json());
+    const body = TtsSchema.parse(await parseJsonBody(req));
     const repo = getIntakeRepository();
 
     const detail = await repo.findByIdForPatient(body.consultationId, tokenHash);

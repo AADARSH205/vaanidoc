@@ -15,27 +15,27 @@ export function EmergencyAlertBanner({
   return (
     <div
       role="alert"
-      className="rounded-2xl border-2 border-red-400 bg-[var(--status-emergency-bg)] p-4 sm:p-5 text-[var(--status-emergency-ink)] shadow-sm space-y-3"
+      className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] p-4 sm:p-5 text-[var(--status-emergency-ink)] space-y-3"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="h-6 w-6 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+        <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
         <div className="space-y-1">
-          <p className="text-base sm:text-lg font-bold">{copy.emergencyTitle}</p>
-          <p className="text-sm sm:text-base text-red-900 leading-relaxed">{copy.emergencyBody}</p>
+          <p className="text-base font-semibold">{copy.emergencyTitle}</p>
+          <p className="text-sm leading-relaxed">{copy.emergencyBody}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2.5 pt-1">
         <button
           type="button"
           onClick={onStopAndSeekHelp}
-          className="min-h-[48px] rounded-xl bg-red-700 px-4 py-2.5 text-sm sm:text-base font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 cursor-pointer"
+          className="min-h-[44px] rounded-[10px] bg-[var(--status-emergency-ink)] px-4 py-2 text-sm font-medium text-white hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-emergency-ink)] focus-visible:ring-offset-2 cursor-pointer transition-opacity"
         >
           {copy.emergencyStopHelp}
         </button>
         <button
           type="button"
           onClick={onExpressFinish}
-          className="min-h-[48px] rounded-xl border border-red-400 bg-white px-4 py-2.5 text-sm sm:text-base font-semibold text-red-900 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 cursor-pointer"
+          className="min-h-[44px] rounded-[10px] border border-[var(--status-emergency-border)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--status-emergency-ink)] hover:bg-[var(--status-emergency-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-emergency-ink)] focus-visible:ring-offset-2 cursor-pointer transition-colors"
         >
           {copy.emergencyExpressFinish}
         </button>

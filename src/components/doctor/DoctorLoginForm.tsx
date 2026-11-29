@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Lock, Stethoscope } from "lucide-react";
+import { Lock } from "lucide-react";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
+import { BrandMark } from "@/components/BrandMark";
 
 interface DoctorLoginFormProps {
   isDemoMode: boolean;
@@ -35,37 +36,38 @@ export function DoctorLoginForm({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(json.error || "Sign-in failed.");
+        setError(json.error || "Sign-in failed");
         return;
       }
       router.push("/doctor");
       router.refresh();
     } catch {
-      setError("Network error while signing in.");
+      setError("Network error while signing in");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)]">
       {isDemoMode && <DemoModeBanner />}
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--brand-primary)]">
-              <Stethoscope className="h-5 w-5" aria-hidden="true" />
-              VaaniDoc Doctor Portal
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_2px_12px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
+          <div className="space-y-3">
+            <Link href="/" className="inline-block rounded-lg">
+              <BrandMark size="sm" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Doctor sign in</h1>
+              <p className="text-sm text-[var(--text-secondary)] mt-1">
+                Authorized clinic staff only. Consultations remain scoped to your clinic.
+              </p>
             </div>
-            <h1 className="text-2xl font-bold text-slate-900">Clinician Sign In</h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              Authorized clinic doctors only. Patient records remain scoped to your clinic.
-            </p>
           </div>
 
           {isDemoMode && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-950 space-y-1">
-              <p className="font-semibold">Local Demo Mode Credentials</p>
+            <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] p-3.5 text-xs sm:text-sm text-[var(--status-uncertain-ink)] space-y-1">
+              <p className="font-semibold">Local preview credentials</p>
               <p>
                 Email: <code className="font-mono-id">{demoEmail}</code>
                 <br />
@@ -75,15 +77,15 @@ export function DoctorLoginForm({
           )}
 
           {error && (
-            <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="doc-email" className="block text-sm font-medium text-slate-700 mb-1">
-                Clinic Email
+              <label htmlFor="doc-email" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+                Clinic email
               </label>
               <input
                 id="doc-email"
@@ -92,12 +94,12 @@ export function DoctorLoginForm({
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-base text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
               />
             </div>
 
             <div>
-              <label htmlFor="doc-password" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="doc-password" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
                 Password
               </label>
               <input
@@ -107,23 +109,23 @@ export function DoctorLoginForm({
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-base text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[48px] rounded-xl bg-[var(--brand-primary)] px-5 py-2.5 text-base font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[46px] rounded-[10px] bg-[var(--brand-primary)] px-5 py-2.5 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              {loading ? "Signing in..." : "Sign In"}
+              <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
-          <div className="text-center">
-            <Link href="/" className="text-sm font-medium text-[var(--brand-accent)] hover:underline">
-              Back to VaaniDoc Home
+          <div className="text-center pt-1">
+            <Link href="/" className="text-sm font-medium text-[var(--brand-primary)] hover:underline">
+              Back to VaaniDoc home
             </Link>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { translateDoctorSummary } from "@/lib/ai/gemini-intake";
 import { requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
 import { getIntakeRepository } from "@/lib/db/repository";
 import { handleRouteError } from "@/lib/http/route-errors";
+import { toSafeConsultationDetail } from "@/lib/http/sanitize-response";
 
 export async function GET(
   req: NextRequest,
@@ -42,7 +43,7 @@ export async function GET(
 
     return NextResponse.json({
       doctor,
-      detail,
+      detail: toSafeConsultationDetail(detail),
       preferredSummary,
     });
   } catch (err) {

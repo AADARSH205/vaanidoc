@@ -107,7 +107,7 @@ export interface ConsultationRecord {
   id: string;
   consultation_code: string;
   clinic_id: string;
-  session_token_hash: string;
+  session_token_hash?: string;
   patient_language: PatientLanguage;
   consent_given: boolean;
   consent_timestamp: string;
@@ -120,7 +120,7 @@ export interface ConsultationRecord {
   structured_summary: StructuredSummary;
   patient_summary: LocalizedSummary | null;
   translated_summaries: Partial<Record<DoctorLanguage, LocalizedSummary>>;
-  idempotency_key: string | null;
+  idempotency_key?: string | null;
   patient_confirmed: boolean;
   patient_confirmed_at: string | null;
   reviewed_at: string | null;

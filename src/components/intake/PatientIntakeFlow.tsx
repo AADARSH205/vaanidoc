@@ -7,6 +7,7 @@ import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import type { FormattedNextQuestion } from "@/lib/ai/intake-coordinator";
 import { getPatientCopy } from "@/lib/i18n/patient";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
+import { BrandMark } from "@/components/BrandMark";
 import { VoiceRecorderButton } from "@/components/intake/VoiceRecorderButton";
 import { EmergencyAlertBanner } from "@/components/intake/EmergencyAlertBanner";
 import { ReviewEditStep } from "@/components/intake/ReviewEditStep";
@@ -222,48 +223,56 @@ export function PatientIntakeFlow({
 
   if (loading) {
     return (
-      <div className="min-h-dvh flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-[var(--brand-primary)]" />
+      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg-canvas)]">
+        <Loader2 className="h-7 w-7 animate-spin text-[var(--brand-primary)]" strokeWidth={1.5} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)]">
       {isDemoMode && <DemoModeBanner text={copy.demoModeBanner} />}
 
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3.5 gap-3">
-          <Link href="/" className="text-lg font-bold text-[var(--brand-primary)]">
-            {copy.appName}
+      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 sm:px-6 h-16 gap-3">
+          <Link href="/" className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]">
+            <BrandMark size="sm" />
           </Link>
           <button
             type="button"
             onClick={handleResetSession}
-            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <RefreshCw className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
             {copy.newPatientReset}
           </button>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-8 space-y-6">
-        <nav aria-label="Progress" className="grid grid-cols-6 gap-1.5">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+        <nav aria-label="Intake progress" className="grid grid-cols-6 gap-2">
           {copy.stepLabels.map((label, idx) => {
             const current = stepIndex[step];
             const active = idx === current;
             const completed = idx < current || step === "submitted";
             return (
-              <div key={label} className="space-y-1 text-center">
+              <div key={label} className="space-y-1.5 text-center">
                 <div
-                  className={`h-2 rounded-full ${
-                    completed || active ? "bg-[var(--brand-primary)]" : "bg-slate-200"
+                  className={`h-1.5 rounded-full transition-colors ${
+                    completed
+                      ? "bg-[var(--pine-primary)]"
+                      : active
+                        ? "bg-[var(--brand-primary)]"
+                        : "bg-[var(--bg-raised)]"
                   }`}
                 />
                 <span
-                  className={`block text-xs font-medium ${
-                    active ? "text-[var(--brand-primary)] font-bold" : "text-slate-500"
+                  className={`block text-xs ${
+                    active
+                      ? "text-[var(--brand-primary)] font-semibold"
+                      : completed
+                        ? "text-[var(--text-secondary)] font-medium"
+                        : "text-[var(--text-muted)]"
                   }`}
                 >
                   {label}
@@ -282,18 +291,21 @@ export function PatientIntakeFlow({
         )}
 
         {error && (
-          <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-base text-red-900">
+          <div
+            role="alert"
+            className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]"
+          >
             {error}
           </div>
         )}
 
         {step === "language" && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
             <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+              <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--text-primary)] leading-snug">
                 तुमची भाषा निवडा / अपनी भाषा चुनें
               </h1>
-              <p className="text-base sm:text-lg text-[var(--text-muted)]">
+              <p className="text-base text-[var(--text-secondary)]">
                 Choose Marathi or Hindi to speak naturally about your health concern.
               </p>
             </div>
@@ -304,10 +316,14 @@ export function PatientIntakeFlow({
                   setLanguage("mr");
                   setStep("consent");
                 }}
-                className="min-h-[88px] rounded-2xl border-2 border-teal-600 bg-teal-50/50 p-5 text-left hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+                className="min-h-[96px] rounded-xl border border-[var(--brand-tint-border)] bg-[var(--brand-tint)] p-5 text-left hover:border-[var(--brand-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] cursor-pointer transition-colors"
               >
-                <span className="block text-2xl font-bold text-teal-900">मराठी</span>
-                <span className="text-base text-teal-800">Marathi मध्ये पुढे जा</span>
+                <span className="block text-2xl font-semibold text-[var(--brand-accent-ink)]">
+                  मराठी
+                </span>
+                <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
+                  Marathi मध्ये पुढे जा
+                </span>
               </button>
               <button
                 type="button"
@@ -315,37 +331,41 @@ export function PatientIntakeFlow({
                   setLanguage("hi");
                   setStep("consent");
                 }}
-                className="min-h-[88px] rounded-2xl border-2 border-sky-700 bg-sky-50/50 p-5 text-left hover:bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-600 cursor-pointer"
+                className="min-h-[96px] rounded-xl border border-[var(--pine-border)] bg-[var(--pine-tint)] p-5 text-left hover:border-[var(--pine-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pine-primary)] cursor-pointer transition-colors"
               >
-                <span className="block text-2xl font-bold text-sky-950">हिन्दी</span>
-                <span className="text-base text-sky-900">Hindi में आगे बढ़ें</span>
+                <span className="block text-2xl font-semibold text-[var(--pine-ink)]">
+                  हिन्दी
+                </span>
+                <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
+                  Hindi में आगे बढ़ें
+                </span>
               </button>
             </div>
-            <p className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-[var(--text-muted)]">
+            <p className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 text-sm text-[var(--text-secondary)]">
               {copy.nonDiagnosticNotice}
             </p>
           </section>
         )}
 
         {step === "consent" && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
             <div className="flex items-center gap-3">
-              <ShieldCheck className="h-7 w-7 text-[var(--brand-primary)] shrink-0" aria-hidden="true" />
-              <h1 className="text-2xl font-bold text-slate-900">{copy.consentTitle}</h1>
+              <ShieldCheck className="h-6 w-6 text-[var(--brand-primary)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.consentTitle}</h1>
             </div>
-            <ul className="space-y-3 text-base sm:text-lg text-slate-700 list-disc pl-5">
+            <ul className="space-y-3 text-base text-[var(--text-secondary)] list-disc pl-5 leading-relaxed">
               {copy.consentPoints.map((pt) => (
                 <li key={pt}>{pt}</li>
               ))}
             </ul>
-            <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 cursor-pointer">
               <input
                 type="checkbox"
                 checked={consentChecked}
                 onChange={(e) => setConsentChecked(e.target.checked)}
-                className="mt-1 h-6 w-6 accent-[var(--brand-primary)]"
+                className="mt-1 h-5 w-5 accent-[var(--brand-primary)]"
               />
-              <span className="text-base sm:text-lg font-medium text-slate-900">
+              <span className="text-base font-medium text-[var(--text-primary)]">
                 {copy.consentCheckbox}
               </span>
             </label>
@@ -353,7 +373,7 @@ export function PatientIntakeFlow({
               type="button"
               disabled={!consentChecked || submitting}
               onClick={handleConsentSubmit}
-              className="w-full min-h-[52px] rounded-xl bg-[var(--brand-primary)] px-6 py-3 text-lg font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 cursor-pointer"
+              className="w-full min-h-[48px] rounded-[10px] bg-[var(--brand-primary)] px-6 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 cursor-pointer transition-colors"
             >
               {submitting ? copy.micProcessing : copy.consentButton}
             </button>
@@ -361,41 +381,42 @@ export function PatientIntakeFlow({
         )}
 
         {step === "voice" && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5 animate-enter">
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold text-slate-900">{copy.voiceTitle}</h1>
-              <p className="text-base sm:text-lg text-[var(--text-muted)]">{copy.voiceSubtitle}</p>
+              <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.voiceTitle}</h1>
+              <p className="text-base text-[var(--text-secondary)]">{copy.voiceSubtitle}</p>
             </div>
             <VoiceRecorderButton
               language={language}
               copy={copy}
               disabled={submitting}
+              showSampleChips
               onTranscriptReady={handleInitialTranscript}
             />
           </section>
         )}
 
         {step === "followup" && nextQuestion && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5 animate-enter">
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-xs font-semibold text-teal-800">
+              <span className="rounded-md bg-[var(--brand-tint)] border border-[var(--brand-tint-border)] px-2.5 py-1 text-xs font-medium text-[var(--brand-accent-ink)]">
                 {nextQuestion.topicLabel}
               </span>
               <button
                 type="button"
                 onClick={() => setStep("review")}
-                className="min-h-[44px] text-sm font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+                className="min-h-[36px] text-sm font-medium text-[var(--brand-primary)] hover:underline cursor-pointer"
               >
                 {copy.skipToReview}
               </button>
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-[var(--text-muted)]">{copy.followupTitle}</p>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+              <p className="text-xs font-medium text-[var(--text-muted)]">{copy.followupTitle}</p>
+              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] leading-snug">
                 {nextQuestion.promptPatientLang}
               </h1>
-              <p className="text-sm text-slate-500">{copy.answerVoiceHint}</p>
+              <p className="text-sm text-[var(--text-muted)]">{copy.answerVoiceHint}</p>
             </div>
 
             <div className="flex flex-wrap gap-2.5">
@@ -403,7 +424,7 @@ export function PatientIntakeFlow({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleFollowupAnswer(copy.quickNo, "no")}
-                className="min-h-[48px] rounded-xl border border-slate-300 bg-slate-50 px-5 py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                className="min-h-[44px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
               >
                 {copy.quickNo}
               </button>
@@ -411,7 +432,7 @@ export function PatientIntakeFlow({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleFollowupAnswer(copy.quickUnknown, "unknown")}
-                className="min-h-[48px] rounded-xl border border-slate-300 bg-slate-50 px-5 py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                className="min-h-[44px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
               >
                 {copy.quickUnknown}
               </button>
@@ -448,16 +469,16 @@ export function PatientIntakeFlow({
         )}
 
         {step === "submitted" && (
-          <section className="rounded-2xl border border-teal-200 bg-white p-6 sm:p-8 shadow-sm text-center space-y-5">
-            <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-primary)]" aria-hidden="true" />
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">{copy.submittedTitle}</h1>
-            <p className="text-base sm:text-lg text-[var(--text-muted)]">{copy.submittedSubtitle}</p>
+          <section className="rounded-2xl border border-[var(--pine-border)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] text-center space-y-5 animate-enter">
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--pine-primary)]" strokeWidth={1.5} aria-hidden="true" />
+            <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">{copy.submittedTitle}</h1>
+            <p className="text-base text-[var(--text-secondary)]">{copy.submittedSubtitle}</p>
             {submittedCode && (
-              <div className="inline-block rounded-2xl border border-teal-200 bg-teal-50 px-6 py-4">
-                <span className="block text-xs font-semibold uppercase tracking-wider text-teal-800">
+              <div className="inline-block rounded-xl border border-[var(--pine-border)] bg-[var(--pine-tint)] px-6 py-4 space-y-1">
+                <span className="block text-xs font-medium text-[var(--pine-ink)]">
                   {copy.consultationIdLabel}
                 </span>
-                <span className="font-mono-id text-2xl sm:text-3xl font-bold text-teal-950">
+                <span className="font-mono-id text-2xl sm:text-3xl font-semibold text-[var(--pine-ink)]">
                   {submittedCode}
                 </span>
               </div>
@@ -466,7 +487,7 @@ export function PatientIntakeFlow({
               <button
                 type="button"
                 onClick={handleResetSession}
-                className="min-h-[52px] rounded-xl bg-[var(--brand-primary)] px-6 py-3 text-lg font-semibold text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer"
+                className="min-h-[48px] rounded-[10px] bg-[var(--brand-primary)] px-6 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer transition-colors"
               >
                 {copy.doneNewPatientButton}
               </button>

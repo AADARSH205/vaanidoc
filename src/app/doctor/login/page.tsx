@@ -5,13 +5,14 @@ export const dynamic = "force-dynamic";
 
 export default function DoctorLoginPage() {
   const mode = getRuntimeMode();
-  const demo = getDemoDoctorCredentials();
+  const isDemoMode = !mode.hasLiveSupabase;
+  const demo = isDemoMode ? getDemoDoctorCredentials() : null;
 
   return (
     <DoctorLoginForm
-      isDemoMode={!mode.hasLiveSupabase}
-      demoEmail={demo.email}
-      demoPassword={demo.password}
+      isDemoMode={isDemoMode}
+      demoEmail={demo?.email}
+      demoPassword={demo?.password}
     />
   );
 }

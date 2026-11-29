@@ -3,6 +3,7 @@ import { translateDoctorSummary } from "@/lib/ai/gemini-intake";
 import { DoctorUnauthorizedError, requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
 import { getIntakeRepository } from "@/lib/db/repository";
 import { getRuntimeMode } from "@/lib/env";
+import { toSafeConsultationDetail } from "@/lib/http/sanitize-response";
 import { ConsultationDetailView } from "@/components/doctor/ConsultationDetailView";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function DoctorConsultationDetailPage({
   return (
     <ConsultationDetailView
       initialDoctor={doctor}
-      initialDetail={detail}
+      initialDetail={toSafeConsultationDetail(detail)}
       initialPreferredSummary={preferredSummary}
       isDemoMode={getRuntimeMode().isDemoMode}
     />

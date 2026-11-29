@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
 import { getIntakeRepository } from "@/lib/db/repository";
-import { handleRouteError } from "@/lib/http/route-errors";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { handleRouteError, parseJsonBody } from "@/lib/http/route-errors";
 
 const PreferencesSchema = z.object({
   preferredLanguage: z.enum(["en", "hi", "mr"]),
@@ -10,8 +11,9 @@ const PreferencesSchema = z.object({
 
 export async function PATCH(req: NextRequest) {
   try {
+    enforceRateLimit(req, "doctor:preferences", 30, 60_000);
     const doctor = await requireAuthenticatedDoctor(req);
-    const body = PreferencesSchema.parse(await req.json());
+    const body = PreferencesSchema.parse(await parseJsonBody(req));
     const repo = getIntakeRepository();
 
     const profile = await repo.updateDoctorLanguage(doctor.user_id, body.preferredLanguage);

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, RotateCcw, Square, X } from "lucide-react";
 import type { PatientLanguage } from "@/lib/clinical/types";
 import type { PatientCopy } from "@/lib/i18n/patient";
-import { BrowserPcmRecorder } from "@/lib/audio/pcm-recorder";
+import { BrowserPcmRecorder, computeRmsEnergy } from "@/lib/audio/pcm-recorder";
 import { startLiveTranscribeSession, type LiveTranscribeHandle } from "@/lib/audio/live-transcribe-client";
 
 interface VoiceRecorderButtonProps {
@@ -12,6 +12,7 @@ interface VoiceRecorderButtonProps {
   copy: PatientCopy;
   onTranscriptReady: (transcript: string) => void;
   disabled?: boolean;
+  showSampleChips?: boolean;
 }
 
 type MicPhase = "ready" | "listening" | "processing" | "error";
@@ -21,11 +22,13 @@ export function VoiceRecorderButton({
   copy,
   onTranscriptReady,
   disabled,
+  showSampleChips = false,
 }: VoiceRecorderButtonProps) {
   const [phase, setPhase] = useState<MicPhase>("ready");
   const [interimText, setInterimText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [typedText, setTypedText] = useState("");
+  const [audioLevel, setAudioLevel] = useState(0);
 
   const recorderRef = useRef<BrowserPcmRecorder | null>(null);
   const liveRef = useRef<LiveTranscribeHandle | null>(null);
@@ -43,6 +46,7 @@ export function VoiceRecorderButton({
   async function handleStart() {
     setErrorMsg(null);
     setInterimText("");
+    setAudioLevel(0);
     setPhase("listening");
 
     // Capture mic & create AudioContext inside direct click gesture (Safari iOS requirement + avoids wasting Live tokens on mic denial)
@@ -52,6 +56,8 @@ export function VoiceRecorderButton({
 
     try {
       await recorder.start((pcmChunk) => {
+        const rms = computeRmsEnergy(pcmChunk);
+        setAudioLevel(Math.min(1, rms * 12));
         if (liveRef.current) {
           liveRef.current.sendPcmChunk(pcmChunk);
         } else {
@@ -67,7 +73,6 @@ export function VoiceRecorderButton({
       livePromiseRef.current = livePromise;
       const liveHandle = await livePromise;
 
-      // Guard if user already cancelled/stopped while token/WS was connecting
       if (recorderRef.current !== recorder) {
         liveHandle.cancel();
         return;
@@ -84,6 +89,7 @@ export function VoiceRecorderButton({
       recorderRef.current = null;
       liveRef.current = null;
       livePromiseRef.current = null;
+      setAudioLevel(0);
       const isDenied =
         err instanceof DOMException &&
         (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
@@ -95,6 +101,7 @@ export function VoiceRecorderButton({
   async function handleStop() {
     if (!recorderRef.current) return;
     setPhase("processing");
+    setAudioLevel(0);
     const result = recorderRef.current.stop();
     recorderRef.current = null;
 
@@ -117,9 +124,7 @@ export function VoiceRecorderButton({
     }
 
     try {
-      const text = liveHandle
-        ? await liveHandle.finish(result.wavBytes)
-        : "";
+      const text = liveHandle ? await liveHandle.finish(result.wavBytes) : "";
       liveRef.current = null;
       if (!text.trim()) {
         setErrorMsg(copy.micTooShort);
@@ -142,6 +147,7 @@ export function VoiceRecorderButton({
     recorderRef.current = null;
     liveRef.current = null;
     livePromiseRef.current = null;
+    setAudioLevel(0);
     setInterimText("");
     setErrorMsg(null);
     setPhase("ready");
@@ -155,10 +161,12 @@ export function VoiceRecorderButton({
     onTranscriptReady(clean);
   }
 
+  const barMultipliers = [0.45, 0.8, 1.0, 0.72, 0.4];
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-6 text-center">
-        <div className="text-sm font-semibold tracking-wide text-[var(--brand-primary)]">
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+        <div className="text-sm font-medium text-[var(--brand-primary)]">
           {phase === "ready" && copy.micReady}
           {phase === "listening" && copy.micListening}
           {phase === "processing" && copy.micProcessing}
@@ -166,17 +174,31 @@ export function VoiceRecorderButton({
         </div>
 
         {phase === "listening" ? (
-          <button
-            type="button"
-            onClick={handleStop}
-            aria-label={copy.stopRecording}
-            className="h-24 w-24 rounded-full bg-red-600 text-white shadow-lg ring-8 ring-red-100 flex items-center justify-center hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-400 cursor-pointer transition-transform active:scale-95"
-          >
-            <Square className="h-9 w-9 fill-current" aria-hidden="true" />
-          </button>
+          <div className="flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={handleStop}
+              aria-label={copy.stopRecording}
+              className="h-20 w-20 rounded-full bg-[var(--status-emergency-ink)] text-white ring-4 ring-[var(--status-emergency-bg)] flex items-center justify-center hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-emergency-ink)] cursor-pointer transition-transform active:scale-[0.97]"
+            >
+              <Square className="h-8 w-8 fill-current" strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <div className="flex items-end justify-center gap-1.5 h-5" aria-hidden="true">
+              {barMultipliers.map((mult, idx) => {
+                const heightPx = Math.max(4, Math.round(4 + audioLevel * 16 * mult));
+                return (
+                  <span
+                    key={idx}
+                    style={{ height: `${heightPx}px` }}
+                    className="w-1 rounded-full bg-[var(--brand-primary)] transition-[height] duration-75"
+                  />
+                );
+              })}
+            </div>
+          </div>
         ) : phase === "processing" ? (
-          <div className="h-24 w-24 rounded-full bg-teal-700 text-white flex items-center justify-center">
-            <Loader2 className="h-10 w-10 animate-spin" aria-hidden="true" />
+          <div className="h-20 w-20 rounded-full bg-[var(--brand-primary)] text-white flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.5} aria-hidden="true" />
           </div>
         ) : (
           <button
@@ -184,9 +206,9 @@ export function VoiceRecorderButton({
             disabled={disabled}
             onClick={handleStart}
             aria-label={copy.startRecording}
-            className="h-24 w-24 rounded-full bg-[var(--brand-primary)] text-white shadow-lg ring-8 ring-teal-50 flex items-center justify-center hover:bg-[var(--brand-primary-hover)] focus:outline-none focus:ring-4 focus:ring-teal-500 disabled:opacity-50 cursor-pointer transition-transform active:scale-95"
+            className="h-20 w-20 rounded-full bg-[var(--brand-primary)] text-white ring-4 ring-[var(--brand-tint)] flex items-center justify-center hover:bg-[var(--brand-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] disabled:opacity-50 cursor-pointer transition-[background-color,transform] active:scale-[0.97]"
           >
-            <Mic className="h-10 w-10" aria-hidden="true" />
+            <Mic className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
 
@@ -196,16 +218,16 @@ export function VoiceRecorderButton({
               <button
                 type="button"
                 onClick={handleStop}
-                className="min-h-[48px] rounded-xl bg-[var(--brand-primary)] px-5 py-2.5 text-base font-semibold text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer"
+                className="min-h-[44px] rounded-[10px] bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer transition-colors"
               >
                 {copy.stopRecording}
               </button>
               <button
                 type="button"
                 onClick={handleCancel}
-                className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 {copy.cancelRecording}
               </button>
             </>
@@ -214,30 +236,30 @@ export function VoiceRecorderButton({
             <button
               type="button"
               onClick={handleStart}
-              className="min-h-[48px] rounded-xl bg-[var(--brand-primary)] px-5 py-2.5 text-base font-semibold text-white hover:bg-[var(--brand-primary-hover)] flex items-center gap-2 cursor-pointer"
+              className="min-h-[44px] rounded-[10px] bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--brand-primary-hover)] flex items-center gap-2 cursor-pointer transition-colors"
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <RotateCcw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               {copy.retryRecording}
             </button>
           )}
         </div>
 
-        <div aria-live="polite" className="min-h-[2rem] w-full">
+        <div aria-live="polite" className="min-h-[1.5rem] w-full">
           {interimText && (
-            <p className="rounded-xl bg-white border border-teal-200 px-4 py-3 text-lg text-slate-900 text-left">
+            <p className="rounded-lg bg-[var(--bg-surface)] border border-[var(--brand-tint-border)] px-4 py-3 text-base text-[var(--text-primary)] text-left">
               {interimText}
             </p>
           )}
           {errorMsg && (
-            <p role="alert" className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 text-base text-amber-950">
+            <p role="alert" className="rounded-lg bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-4 py-3 text-sm text-[var(--status-uncertain-ink)]">
               {errorMsg}
             </p>
           )}
         </div>
       </div>
 
-      <form onSubmit={handleTypedSubmit} className="space-y-2.5">
-        <label htmlFor="patient-text-fallback" className="block text-sm font-medium text-[var(--text-muted)]">
+      <form onSubmit={handleTypedSubmit} className="space-y-3">
+        <label htmlFor="patient-text-fallback" className="block text-sm font-medium text-[var(--text-secondary)]">
           {copy.typeInsteadLabel}
         </label>
         <div className="flex flex-col sm:flex-row gap-2.5">
@@ -247,16 +269,37 @@ export function VoiceRecorderButton({
             value={typedText}
             onChange={(e) => setTypedText(e.target.value)}
             placeholder={copy.typeInsteadPlaceholder}
-            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-lg text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+            className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-base text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
           />
           <button
             type="submit"
             disabled={!typedText.trim() || disabled || phase === "processing"}
-            className="min-h-[48px] shrink-0 rounded-xl border border-teal-700 bg-white px-5 py-3 text-base font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-40 cursor-pointer"
+            className="min-h-[44px] shrink-0 rounded-[10px] border border-[var(--brand-primary)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-tint)] disabled:opacity-40 cursor-pointer transition-colors"
           >
             {copy.submitTextButton}
           </button>
         </div>
+
+        {showSampleChips && copy.samplePhrases.length > 0 && (
+          <div className="pt-1 space-y-2">
+            <span className="block text-xs text-[var(--text-muted)]">
+              {copy.sampleChipsLabel}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {copy.samplePhrases.map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  disabled={disabled || phase === "processing"}
+                  onClick={() => setTypedText(sample.text)}
+                  className="min-h-[34px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--brand-tint-border)] hover:bg-[var(--brand-tint)] hover:text-[var(--brand-accent-ink)] transition-colors cursor-pointer"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

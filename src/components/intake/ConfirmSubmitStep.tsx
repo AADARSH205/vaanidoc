@@ -16,7 +16,6 @@ interface ConfirmSubmitStepProps {
 
 export function ConfirmSubmitStep({
   detail,
-  language,
   copy,
   onBackToEdit,
   onConfirmed,
@@ -73,47 +72,47 @@ export function ConfirmSubmitStep({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+    <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-slate-900">{copy.confirmTitle}</h1>
-          <p className="text-base text-[var(--text-muted)]">{copy.confirmSubtitle}</p>
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.confirmTitle}</h1>
+          <p className="text-base text-[var(--text-secondary)]">{copy.confirmSubtitle}</p>
         </div>
 
         <button
           type="button"
           disabled={loadingTts}
           onClick={handlePlaySummary}
-          className="min-h-[48px] rounded-xl border border-teal-700 bg-teal-50 px-4 py-2 text-sm sm:text-base font-semibold text-teal-900 hover:bg-teal-100 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          className="min-h-[44px] rounded-[10px] border border-[var(--brand-tint-border)] bg-[var(--brand-tint)] px-4 py-2 text-sm font-medium text-[var(--brand-accent-ink)] hover:opacity-90 flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-opacity"
         >
           {loadingTts ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <Volume2 className="h-4 w-4" aria-hidden="true" />
+            <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           )}
           {loadingTts ? copy.listeningLoading : copy.listenSummaryButton}
         </button>
       </div>
 
       {ttsFailed && (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-700">
+        <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-secondary)]">
           {copy.ttsUnavailableNote}
         </p>
       )}
 
-      <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-5 space-y-4">
-        <p className="text-lg font-medium text-slate-900 leading-relaxed">
+      <div className="rounded-xl border border-[var(--brand-tint-border)] bg-[var(--brand-tint)]/50 p-5 space-y-4">
+        <p className="text-base sm:text-lg font-medium text-[var(--text-primary)] leading-relaxed">
           {localized?.narrative || detail.edited_transcript}
         </p>
 
         {localized && (
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-teal-200/70">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--brand-tint-border)]">
             {APPROVED_QUESTION_IDS.map((id) => {
               const field = localized.fields[id];
               return (
-                <div key={id} className="rounded-xl bg-white border border-slate-200 p-3">
-                  <dt className="text-xs font-semibold text-slate-500">{field.label}</dt>
-                  <dd className="text-base font-medium text-slate-900 mt-0.5">
+                <div key={id} className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3">
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">{field.label}</dt>
+                  <dd className="text-sm sm:text-base font-medium text-[var(--text-primary)] mt-0.5">
                     {field.value ?? "—"}
                   </dd>
                 </div>
@@ -124,15 +123,15 @@ export function ConfirmSubmitStep({
       </div>
 
       {detail.uncertain_segments.length > 0 && (
-        <div className="rounded-2xl border border-amber-300 bg-[var(--status-uncertain-bg)] p-4 text-[var(--status-uncertain-ink)] space-y-1.5">
-          <div className="flex items-center gap-2 font-bold text-sm sm:text-base">
-            <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] p-4 text-[var(--status-uncertain-ink)] space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{copy.uncertaintyWarningTitle}</span>
           </div>
           <ul className="list-disc pl-5 text-sm space-y-1">
             {detail.uncertain_segments.map((u, idx) => (
               <li key={`${u.source}-${idx}`}>
-                <span className="font-medium">&ldquo;{u.text}&rdquo;</span> — {u.reason}
+                <span className="font-medium">&ldquo;{u.text}&rdquo;</span>: {u.reason}
               </li>
             ))}
           </ul>
@@ -140,19 +139,19 @@ export function ConfirmSubmitStep({
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
           {error}
         </div>
       )}
 
-      <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 cursor-pointer">
+      <label className="flex items-start gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 cursor-pointer">
         <input
           type="checkbox"
           checked={checked}
           onChange={(e) => setChecked(e.target.checked)}
-          className="mt-1 h-6 w-6 accent-[var(--brand-primary)]"
+          className="mt-1 h-5 w-5 accent-[var(--brand-primary)]"
         />
-        <span className="text-base sm:text-lg font-medium text-slate-900">
+        <span className="text-base font-medium text-[var(--text-primary)]">
           {copy.confirmCheckbox}
         </span>
       </label>
@@ -161,9 +160,9 @@ export function ConfirmSubmitStep({
         <button
           type="button"
           onClick={onBackToEdit}
-          className="min-h-[52px] sm:w-auto rounded-xl border border-slate-300 bg-white px-5 py-3 text-base font-semibold text-slate-800 hover:bg-slate-50 flex items-center justify-center gap-2 cursor-pointer"
+          className="min-h-[48px] sm:w-auto rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           {copy.backToEditButton}
         </button>
 
@@ -171,7 +170,7 @@ export function ConfirmSubmitStep({
           type="button"
           disabled={!checked || submitting}
           onClick={handleConfirmSubmit}
-          className="flex-1 min-h-[54px] rounded-xl bg-[var(--brand-primary)] px-6 py-3.5 text-lg font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 cursor-pointer"
+          className="flex-1 min-h-[48px] rounded-[10px] bg-[var(--brand-primary)] px-6 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 cursor-pointer transition-colors"
         >
           {submitting ? copy.micProcessing : copy.confirmSubmitButton}
         </button>

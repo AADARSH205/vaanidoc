@@ -6,7 +6,8 @@ import {
   hashSessionToken,
 } from "@/lib/auth/patient-session";
 import { getIntakeRepository } from "@/lib/db/repository";
-import { handleRouteError } from "@/lib/http/route-errors";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { handleRouteError, parseJsonBody } from "@/lib/http/route-errors";
 
 const ConfirmSchema = z.object({
   idempotencyKey: z.string().min(4).max(128),
@@ -17,8 +18,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    enforceRateLimit(req, "consultations:confirm", 30, 60_000);
     const { id } = await context.params;
-    const body = ConfirmSchema.parse(await req.json());
+    const body = ConfirmSchema.parse(await parseJsonBody(req));
     const rawToken = getPatientSessionFromRequest(req);
     const tokenHash = rawToken ? hashSessionToken(rawToken) : null;
 

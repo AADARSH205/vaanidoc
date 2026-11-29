@@ -3,6 +3,7 @@ import { requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
 import { getIntakeRepository } from "@/lib/db/repository";
 import { getRuntimeMode } from "@/lib/env";
 import { handleRouteError } from "@/lib/http/route-errors";
+import { toSafeConsultationRecord } from "@/lib/http/sanitize-response";
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,7 +14,8 @@ export async function GET(req: NextRequest) {
       rawStatus === "submitted" || rawStatus === "reviewed" || rawStatus === "all"
         ? rawStatus
         : "all";
-    const query = searchParams.get("q") ?? undefined;
+    const rawQuery = searchParams.get("q");
+    const query = rawQuery ? rawQuery.slice(0, 128) : undefined;
 
     const repo = getIntakeRepository();
     const consultations = await repo.listConsultationsForDoctor(doctor.clinic_id, {
@@ -23,7 +25,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       doctor,
-      consultations,
+      consultations: consultations.map(toSafeConsultationRecord),
       isDemoMode: getRuntimeMode().isDemoMode,
     });
   } catch (err) {

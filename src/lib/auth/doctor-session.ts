@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { getDemoDoctorCredentials, getRuntimeMode } from "@/lib/env";
@@ -9,6 +9,10 @@ import type { DoctorProfileRecord } from "@/lib/clinical/types";
 export const DEMO_DOCTOR_COOKIE = "vaanidoc_demo_doctor";
 const DEMO_DOCTOR_ID = "00000000-0000-4000-8000-00000000d0c1";
 
+const globalAuth = globalThis as unknown as {
+  __vaanidocEphemeralDemoSecret?: string;
+};
+
 export class DoctorUnauthorizedError extends Error {
   constructor(message = "Doctor authentication required.") {
     super(message);
@@ -16,7 +20,15 @@ export class DoctorUnauthorizedError extends Error {
 }
 
 function getDemoSigningSecret(): string {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY || "vaanidoc-local-demo-doctor-secret";
+  const configured =
+    process.env.DEMO_SESSION_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (configured) return configured;
+
+  if (!globalAuth.__vaanidocEphemeralDemoSecret) {
+    globalAuth.__vaanidocEphemeralDemoSecret = randomBytes(32).toString("hex");
+  }
+  return globalAuth.__vaanidocEphemeralDemoSecret;
 }
 
 export function createDemoDoctorCookieValue(userId = DEMO_DOCTOR_ID): string {
@@ -101,7 +113,16 @@ export async function requireAuthenticatedDoctor(
   return profile;
 }
 
+function sha256(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
+}
+
 export function verifyDemoCredentials(email: string, password: string): boolean {
   const expected = getDemoDoctorCredentials();
-  return email.trim().toLowerCase() === expected.email.toLowerCase() && password === expected.password;
+  const emailMatch = timingSafeEqual(
+    sha256(email.trim().toLowerCase()),
+    sha256(expected.email.toLowerCase())
+  );
+  const passwordMatch = timingSafeEqual(sha256(password), sha256(expected.password));
+  return emailMatch && passwordMatch;
 }

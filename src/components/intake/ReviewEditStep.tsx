@@ -71,41 +71,43 @@ export function ReviewEditStep({
     }
   }
 
+  const transcriptDirty = transcriptDraft.trim() !== detail.edited_transcript.trim();
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+    <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-bold text-slate-900">{copy.reviewTitle}</h1>
-        <p className="text-base sm:text-lg text-[var(--text-muted)]">{copy.reviewSubtitle}</p>
+        <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.reviewTitle}</h1>
+        <p className="text-base text-[var(--text-secondary)]">{copy.reviewSubtitle}</p>
       </div>
 
       {savedFeedback && (
         <div
           role="status"
-          className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900 flex items-center gap-2"
+          className="rounded-xl border border-[var(--pine-border)] bg-[var(--pine-tint)] px-4 py-3 text-sm font-medium text-[var(--pine-ink)] flex items-center gap-2"
         >
-          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Check className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>{savedFeedback}</span>
         </div>
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
           {error}
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="edit-main-transcript" className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-            <Pencil className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <label htmlFor="edit-main-transcript" className="text-sm font-medium text-[var(--text-primary)] flex items-center gap-1.5">
+            <Pencil className="h-4 w-4 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
             {copy.originalStoryLabel}
           </label>
           <button
             type="button"
             onClick={() => setVoiceTarget(voiceTarget === "main_transcript" ? null : "main_transcript")}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <Mic className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <Mic className="h-4 w-4 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
             {copy.voiceReRecordButton}
           </button>
         </div>
@@ -115,7 +117,7 @@ export function ReviewEditStep({
           rows={3}
           value={transcriptDraft}
           onChange={(e) => setTranscriptDraft(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-lg text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+          className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-3 text-base sm:text-lg text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
         />
 
         {voiceTarget === "main_transcript" && (
@@ -133,13 +135,13 @@ export function ReviewEditStep({
             type="button"
             disabled={
               savingTarget === "main_transcript" ||
-              transcriptDraft.trim() === detail.edited_transcript.trim() ||
+              !transcriptDirty ||
               !transcriptDraft.trim()
             }
             onClick={() => saveCorrection("transcript", "main_transcript", transcriptDraft, "text")}
-            className="min-h-[48px] rounded-xl bg-slate-900 px-4 py-2 text-sm sm:text-base font-semibold text-white hover:bg-slate-800 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+            className="min-h-[44px] rounded-[10px] bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-35 flex items-center gap-2 cursor-pointer transition-opacity"
           >
-            <Save className="h-4 w-4" aria-hidden="true" />
+            <Save className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             {copy.saveEditButton}
           </button>
         </div>
@@ -147,17 +149,17 @@ export function ReviewEditStep({
 
       {detail.answers.length > 0 && (
         <div className="space-y-4">
-          <h2 className="text-base font-bold text-slate-800">{copy.answersSectionLabel}</h2>
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">{copy.answersSectionLabel}</h2>
           {detail.answers.map((ans) => {
             const draftVal = answerDrafts[ans.question_id] ?? ans.edited_answer;
             const changed = draftVal.trim() !== ans.edited_answer.trim();
             return (
               <div
                 key={ans.question_id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5"
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm sm:text-base font-semibold text-slate-800">
+                  <p className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
                     {ans.question_text_patient_lang}
                   </p>
                   <button
@@ -165,9 +167,9 @@ export function ReviewEditStep({
                     onClick={() =>
                       setVoiceTarget(voiceTarget === ans.question_id ? null : ans.question_id)
                     }
-                    className="min-h-[44px] shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Mic className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <Mic className="h-3.5 w-3.5 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
                     {copy.voiceReRecordButton}
                   </button>
                 </div>
@@ -178,7 +180,7 @@ export function ReviewEditStep({
                   onChange={(e) =>
                     setAnswerDrafts((prev) => ({ ...prev, [ans.question_id]: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base sm:text-lg text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                  className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-base text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
                 />
 
                 {voiceTarget === ans.question_id && (
@@ -198,9 +200,9 @@ export function ReviewEditStep({
                     onClick={() =>
                       saveCorrection("answer", ans.question_id, draftVal, "text")
                     }
-                    className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] rounded-[10px] bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-35 flex items-center gap-1.5 cursor-pointer transition-opacity"
                   >
-                    <Save className="h-4 w-4" aria-hidden="true" />
+                    <Save className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                     {copy.saveEditButton}
                   </button>
                 </div>
@@ -213,7 +215,7 @@ export function ReviewEditStep({
       <button
         type="button"
         onClick={onProceedToConfirm}
-        className="w-full min-h-[54px] rounded-xl bg-[var(--brand-primary)] px-6 py-3.5 text-lg font-semibold text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer"
+        className="w-full min-h-[48px] rounded-[10px] bg-[var(--brand-primary)] px-6 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] cursor-pointer transition-colors"
       >
         {copy.proceedConfirmButton}
       </button>

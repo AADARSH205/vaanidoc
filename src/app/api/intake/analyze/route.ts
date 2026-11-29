@@ -3,7 +3,9 @@ import { z } from "zod";
 import { APPROVED_QUESTION_IDS, getQuestionById } from "@/lib/clinical/question-bank";
 import { recomputeAndPersistIntake } from "@/lib/ai/intake-coordinator";
 import { getIntakeRepository } from "@/lib/db/repository";
-import { handleRouteError, requirePatientTokenHash } from "@/lib/http/route-errors";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { handleRouteError, parseJsonBody, requirePatientTokenHash } from "@/lib/http/route-errors";
+import { toSafeConsultationDetail } from "@/lib/http/sanitize-response";
 import type { QuestionId } from "@/lib/clinical/types";
 
 const AnalyzeSchema = z
@@ -24,8 +26,9 @@ const AnalyzeSchema = z
 
 export async function POST(req: NextRequest) {
   try {
+    enforceRateLimit(req, "intake:analyze", 60, 60_000);
     const tokenHash = requirePatientTokenHash(req);
-    const body = AnalyzeSchema.parse(await req.json());
+    const body = AnalyzeSchema.parse(await parseJsonBody(req));
     const repo = getIntakeRepository();
 
     let detail = await repo.findByIdForPatient(body.consultationId, tokenHash);
@@ -55,7 +58,10 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await recomputeAndPersistIntake(repo, detail, tokenHash);
-    return NextResponse.json(result);
+    return NextResponse.json({
+      detail: toSafeConsultationDetail(result.detail),
+      nextQuestion: result.nextQuestion,
+    });
   } catch (err) {
     return handleRouteError(err);
   }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import { inferStatusFromAnswerText } from "@/lib/ai/schemas";
 import { createConsultationCode } from "@/lib/auth/patient-session";
+import { buildDemoSeedConsultations } from "@/lib/db/demo-seed-data";
 import { getRuntimeMode } from "@/lib/env";
 import { createSupabaseServiceClient } from "@/lib/db/supabase-server";
 import type {
@@ -153,144 +154,58 @@ export class InMemoryDemoRepository implements IntakeRepository {
   }
 
   private seedInitialDemoData(): void {
-    const now = new Date(Date.now() - 15 * 60_000).toISOString();
+    const baseMs = Date.now();
+    const now = new Date(baseMs - 15 * 60_000).toISOString();
     this.doctors.set(DEMO_DOCTOR_ID, {
       user_id: DEMO_DOCTOR_ID,
       clinic_id: "default-clinic",
-      full_name: "Dr. Ananya Kulkarni (Demo)",
+      full_name: "Dr. Ananya Kulkarni",
       preferred_language: "en",
       created_at: now,
     });
 
-    const sampleId = "11111111-1111-4111-8111-111111111111";
-    const summary = createEmptyStructuredSummary();
-    summary.main_concern = {
-      status: "reported",
-      value: "Fever and throat pain",
-      source_ref: "initial_transcript",
-      source_quote: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
-      uncertain: false,
-      uncertainty_note: null,
-    };
-    summary.symptom_location = {
-      status: "reported",
-      value: "Throat",
-      source_ref: "initial_transcript",
-      source_quote: "घशात दुखत आहे",
-      uncertain: false,
-      uncertainty_note: null,
-    };
-    summary.duration = {
-      status: "reported",
-      value: "3 days",
-      source_ref: "initial_transcript",
-      source_quote: "तीन दिवसांपासून",
-      uncertain: false,
-      uncertainty_note: null,
-    };
-    summary.severity = {
-      status: "reported",
-      value: "Moderate, difficulty swallowing",
-      source_ref: "question:severity",
-      source_quote: "मध्यम त्रास आहे, गिळताना दुखतं.",
-      uncertain: false,
-      uncertainty_note: null,
-    };
-    summary.allergies = {
-      status: "no",
-      value: null,
-      source_ref: "question:allergies",
-      source_quote: "नाही, कोणतीही अॅलर्जी नाही.",
-      uncertain: false,
-      uncertainty_note: null,
-    };
-    summary.current_medications = {
-      status: "unknown",
-      value: null,
-      source_ref: "question:current_medications",
-      source_quote: "दुकानदाराने दिलेली एक गोळी घेतली, नाव माहित नाही.",
-      uncertain: true,
-      uncertainty_note: "Patient took an unnamed tablet from pharmacy.",
-    };
-
-    const sample: ConsultationRecord = {
-      id: sampleId,
-      consultation_code: "VD-DEMO01",
-      clinic_id: "default-clinic",
-      session_token_hash: "seeded-demo-hash",
-      patient_language: "mr",
-      consent_given: true,
-      consent_timestamp: now,
-      status: "submitted",
-      original_transcript: "तीन दिवसांपासून ताप आणि गशात दुखत आहे.",
-      edited_transcript: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
-      english_translation: "I have had fever and throat pain for three days.",
-      uncertain_segments: [
-        {
-          text: "दुकानदाराने दिलेली एक गोळी घेतली, नाव माहित नाही.",
-          reason: "Medication name unknown to patient.",
-          source: "question:current_medications",
-        },
-      ],
-      emergency_flag_detected: false,
-      structured_summary: summary,
-      patient_summary: null,
-      translated_summaries: {},
-      idempotency_key: "demo-seed-key",
-      patient_confirmed: true,
-      patient_confirmed_at: now,
-      reviewed_at: null,
-      reviewed_by: null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    this.consultations.set(sampleId, sample);
-    this.answers.set(sampleId, [
-      {
-        id: randomUUID(),
-        consultation_id: sampleId,
-        question_id: "severity",
-        question_text_patient_lang: "तुमच्या मते हा त्रास सौम्य, मध्यम की खूप तीव्र आहे?",
-        question_text_en: "In your own words, does it feel mild, moderate, or severe right now?",
-        answer_status: "reported",
-        original_answer: "मध्यम त्रास आहे, गिळताना दुखतं.",
-        edited_answer: "मध्यम त्रास आहे, गिळताना दुखतं.",
-        english_translation: "Moderate discomfort, hurts while swallowing.",
-        uncertain: false,
-        uncertainty_reason: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: randomUUID(),
-        consultation_id: sampleId,
-        question_id: "allergies",
-        question_text_patient_lang: "तुम्हाला कोणत्याही औषधाची, अन्नाची किंवा इतर कशाची अॅलर्जी आहे का?",
-        question_text_en: "Do you have any known allergies to medicines, foods, or anything else?",
-        answer_status: "no",
-        original_answer: "नाही, कोणतीही अॅलर्जी नाही.",
-        edited_answer: "नाही, कोणतीही अॅलर्जी नाही.",
-        english_translation: "No known allergies.",
-        uncertain: false,
-        uncertainty_reason: null,
-        created_at: now,
-        updated_at: now,
-      },
-    ]);
-    this.corrections.set(sampleId, [
-      {
-        id: randomUUID(),
-        consultation_id: sampleId,
-        target_type: "transcript",
-        target_key: "main_transcript",
-        previous_text: "तीन दिवसांपासून ताप आणि गशात दुखत आहे.",
-        new_text: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
-        edit_source: "text",
-        created_at: now,
-      },
-    ]);
-    this.notes.set(sampleId, []);
+    for (const seed of buildDemoSeedConsultations(baseMs)) {
+      const { reviewed_by_demo, ...record } = seed.consultation;
+      const cId = record.id;
+      this.consultations.set(cId, {
+        ...record,
+        reviewed_by: reviewed_by_demo ? DEMO_DOCTOR_ID : null,
+      });
+      this.answers.set(
+        cId,
+        seed.answers.map((a) => ({
+          id: randomUUID(),
+          consultation_id: cId,
+          ...a,
+          created_at: record.created_at,
+          updated_at: record.updated_at,
+        }))
+      );
+      this.corrections.set(
+        cId,
+        seed.corrections.map((corr) => ({
+          id: randomUUID(),
+          consultation_id: cId,
+          ...corr,
+          created_at: record.created_at,
+        }))
+      );
+      this.notes.set(
+        cId,
+        seed.doctorNoteText
+          ? [
+              {
+                id: randomUUID(),
+                consultation_id: cId,
+                doctor_user_id: DEMO_DOCTOR_ID,
+                doctor_name: "Dr. Ananya Kulkarni",
+                note_text: seed.doctorNoteText,
+                created_at: record.reviewed_at ?? record.updated_at,
+              },
+            ]
+          : []
+      );
+    }
   }
 
   private assembleDetail(c: ConsultationRecord): ConsultationDetail {
