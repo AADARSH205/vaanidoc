@@ -338,7 +338,7 @@ export function InteractiveIntakePreview() {
             </div>
 
             <p className="text-xs text-[var(--text-muted)]">
-              Original Marathi/Hindi recording remains attached alongside clinician notes for traceability.
+              Original Marathi, Hindi, or English patient words remain attached alongside clinician notes for traceability.
             </p>
           </div>
         )}

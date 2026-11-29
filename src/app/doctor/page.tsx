@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { DoctorUnauthorizedError, requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
+import { ensureQueueTranslations } from "@/lib/ai/doctor-queue-translator";
 import { getIntakeRepository } from "@/lib/db/repository";
 import { getRuntimeMode } from "@/lib/env";
 import { toSafeConsultationRecord } from "@/lib/http/sanitize-response";
@@ -19,9 +20,14 @@ export default async function DoctorDashboardPage() {
   }
 
   const repo = getIntakeRepository();
-  const consultations = await repo.listConsultationsForDoctor(doctor.clinic_id, {
+  const rawConsultations = await repo.listConsultationsForDoctor(doctor.clinic_id, {
     status: "all",
   });
+  const consultations = await ensureQueueTranslations(
+    repo,
+    rawConsultations,
+    doctor.preferred_language,
+  );
 
   return (
     <DoctorDashboardClient

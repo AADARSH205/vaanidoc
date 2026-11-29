@@ -8,14 +8,17 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   FileText,
   History,
   Info,
+  Printer,
   Quote,
 } from "lucide-react";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
 import { formatClinicTimestamp } from "@/lib/format-date";
+import { getDoctorCopy } from "@/lib/i18n/doctor";
 import type {
   ConsultationDetail,
   DoctorLanguage,
@@ -34,11 +37,11 @@ interface ConsultationDetailViewProps {
   isDemoMode: boolean;
 }
 
-const STATUS_DOT: Record<FieldStatus, { dot: string; labelText: string }> = {
-  reported: { dot: "bg-[var(--brand-primary)]", labelText: "Reported" },
-  no: { dot: "bg-[var(--text-muted)]", labelText: "No" },
-  unknown: { dot: "bg-[var(--status-uncertain-ink)]", labelText: "Unknown" },
-  not_reported: { dot: "bg-[var(--border-strong)]", labelText: "Not reported" },
+const STATUS_DOT: Record<FieldStatus, string> = {
+  reported: "bg-[var(--brand-primary)]",
+  no: "bg-[var(--text-muted)]",
+  unknown: "bg-[var(--status-uncertain-ink)]",
+  not_reported: "bg-[var(--border-strong)]",
 };
 
 export function ConsultationDetailView({
@@ -59,6 +62,56 @@ export function ConsultationDetailView({
   const [noteSavedToast, setNoteSavedToast] = useState(false);
 
   const synthetic = isSyntheticDemoCode(detail.consultation_code);
+  const copy = getDoctorCopy(doctor.preferred_language);
+
+  function handleDownloadSummary() {
+    const lines = [
+      `VaaniDoc Outpatient Pre-Visit Summary (${detail.consultation_code})`,
+      `Patient Language: ${copy.langNames[detail.patient_language]}`,
+      `Summary Language: ${doctor.preferred_language.toUpperCase()}`,
+      `Status: ${detail.status === "reviewed" ? "Reviewed" : "Pending review"}`,
+      `Confirmed: ${detail.patient_confirmed_at ? formatClinicTimestamp(detail.patient_confirmed_at) : "Not recorded"}`,
+      "",
+      `Headline: ${preferredSummary.headline}`,
+      `Summary: ${preferredSummary.narrative}`,
+      "",
+      "Structured Responses:",
+      ...APPROVED_QUESTION_IDS.map((id) => {
+        const f = preferredSummary.fields[id];
+        return `- ${f.label} [${copy.fieldStatuses[f.status]}]: ${f.value ?? copy.fieldStatuses.not_reported}`;
+      }),
+      "",
+      `Original Transcript: ${detail.original_transcript || copy.notRecorded}`,
+      `Verified Transcript: ${detail.edited_transcript || copy.notRecorded}`,
+      `English Translation: ${detail.english_translation || copy.notRecorded}`,
+      "",
+      "Follow-up Answers:",
+      ...(detail.answers.length > 0
+        ? detail.answers.map(
+            (a) => `- ${a.question_text_en}: ${a.edited_answer || a.original_answer || copy.notRecorded} (${a.answer_status})`
+          )
+        : ["- None recorded"]),
+      "",
+      "Clinician Notes (Doctor-authored):",
+      ...(detail.doctor_notes.length > 0
+        ? detail.doctor_notes.map(
+            (n) => `- [${n.doctor_name || doctor.full_name} · ${formatClinicTimestamp(n.created_at)}] ${n.note_text}`
+          )
+        : ["- None added yet"]),
+      "",
+      "Disclaimer: Patient-reported pre-visit intake only. Not a medical diagnosis or prescription.",
+    ];
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vaanidoc-${detail.consultation_code.toLowerCase()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const fieldCounts = useMemo(() => {
     let reported = 0;
@@ -137,25 +190,25 @@ export function ConsultationDetailView({
 
       <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-3.5">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/doctor"
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
+              className="print:hidden min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              Queue
+              {copy.backToQueue}
             </Link>
             <span className="hidden sm:inline-block">
               <BrandMark size="sm" />
             </span>
-            <div className="pl-1">
+            <div className="pl-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono-id rounded-md bg-[var(--bg-raised)] px-2.5 py-0.5 text-base font-medium text-[var(--text-primary)]">
                   {detail.consultation_code}
                 </span>
                 {synthetic && (
                   <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-uncertain-ink)]">
-                    Synthetic sample
+                    {copy.syntheticBadge}
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
@@ -167,31 +220,51 @@ export function ConsultationDetailView({
                     }`}
                     aria-hidden="true"
                   />
-                  {detail.status === "reviewed" ? "Reviewed" : "Pending review"}
+                  {detail.status === "reviewed" ? copy.reviewedLabel : copy.pendingReview}
                 </span>
               </div>
               <p className="text-xs text-[var(--text-muted)] tabular-nums mt-0.5">
-                Patient confirmed:{" "}
+                {copy.patientConfirmedLabel}:{" "}
                 {detail.patient_confirmed_at
                   ? formatClinicTimestamp(detail.patient_confirmed_at)
-                  : "Not recorded"}
+                  : copy.notRecorded}
               </p>
             </div>
           </div>
 
-          <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-2">
-            Summary language
-            <select
-              disabled={switchingLang}
-              value={doctor.preferred_language}
-              onChange={(e) => handleLanguageSwitch(e.target.value as DoctorLanguage)}
-              className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+          <div className="print:hidden flex flex-wrap items-center gap-2.5">
+            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-2">
+              {copy.summaryLanguageLabel}
+              <select
+                disabled={switchingLang}
+                value={doctor.preferred_language}
+                onChange={(e) => handleLanguageSwitch(e.target.value as DoctorLanguage)}
+                className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+              >
+                <option value="en">English</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+                <option value="mr">मराठी (Marathi)</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={handleDownloadSummary}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
             >
-              <option value="en">English</option>
-              <option value="hi">हिन्दी (Hindi)</option>
-              <option value="mr">मराठी (Marathi)</option>
-            </select>
-          </label>
+              <Download className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
+              {copy.downloadTxtButton}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
+            >
+              <Printer className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
+              {copy.printSummaryButton}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -200,9 +273,7 @@ export function ConsultationDetailView({
           {synthetic && (
             <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--status-uncertain-ink)] flex items-start gap-2.5">
               <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>
-                Synthetic sample record: fictional patient data created for outpatient clinic demonstration.
-              </span>
+              <span>{copy.syntheticNotice}</span>
             </div>
           )}
 
@@ -219,8 +290,8 @@ export function ConsultationDetailView({
             >
               <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
               <div className="text-sm">
-                <p className="font-semibold">Urgent symptoms mentioned (patient-reported, not triaged)</p>
-                <p>Verify the patient transcript below during clinical assessment.</p>
+                <p className="font-semibold">{copy.urgentBannerTitle}</p>
+                <p>{copy.urgentBannerBody}</p>
               </div>
             </div>
           )}
@@ -229,10 +300,12 @@ export function ConsultationDetailView({
             <div className="border-b border-[var(--border-hairline)] pb-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-[var(--brand-primary)]">
-                  Patient-reported via intake assistant (not a diagnosis)
+                  {copy.aiSummaryEyebrow}
                 </p>
                 <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                  {fieldCounts.reported} reported · {fieldCounts.denied} no · {fieldCounts.unknown} unknown · {fieldCounts.missing} missing
+                  {fieldCounts.reported} {copy.fieldStatuses.reported} · {fieldCounts.denied}{" "}
+                  {copy.fieldStatuses.no} · {fieldCounts.unknown} {copy.fieldStatuses.unknown} ·{" "}
+                  {fieldCounts.missing} {copy.missingLabel}
                 </span>
               </div>
               <h2 className="text-xl font-semibold text-[var(--text-primary)]">
@@ -248,7 +321,7 @@ export function ConsultationDetailView({
               <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] p-4 text-[var(--status-uncertain-ink)] space-y-1.5">
                 <div className="flex items-center gap-2 font-semibold text-sm">
                   <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  Uncertain or unclear segments
+                  {copy.uncertainHeading}
                 </div>
                 <ul className="list-disc pl-5 text-sm space-y-1">
                   {detail.uncertain_segments.map((seg, i) => (
@@ -263,7 +336,7 @@ export function ConsultationDetailView({
             <div className="grid gap-3 sm:grid-cols-2">
               {APPROVED_QUESTION_IDS.map((id) => {
                 const f = preferredSummary.fields[id];
-                const meta = STATUS_DOT[f.status];
+                const dotColor = STATUS_DOT[f.status];
                 const isMissing = f.status === "not_reported";
                 const isUncertain = f.uncertain || f.status === "unknown";
                 return (
@@ -280,8 +353,8 @@ export function ConsultationDetailView({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[var(--text-muted)]">{f.label}</span>
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-                        {meta.labelText}
+                        <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
+                        {copy.fieldStatuses[f.status]}
                       </span>
                     </div>
                     <p
@@ -289,7 +362,7 @@ export function ConsultationDetailView({
                         isMissing ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
                       }`}
                     >
-                      {f.value ?? "Not reported"}
+                      {f.value ?? copy.fieldStatuses.not_reported}
                     </p>
                     {f.source_quote && (
                       <p className="text-xs text-[var(--text-muted)] flex items-start gap-1">
@@ -313,34 +386,36 @@ export function ConsultationDetailView({
           <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-4">
             <h2 className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
               <FileText className="h-5 w-5 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              Original patient words and follow-up answers
+              {copy.originalWordsHeading}
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1">
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
-                  Original transcript ({detail.patient_language === "mr" ? "Marathi" : "Hindi"})
+                  {copy.originalTranscriptLabel} ({copy.langNames[detail.patient_language]})
                 </span>
                 <p className="text-base text-[var(--text-primary)]">
-                  {detail.original_transcript || "Not recorded"}
+                  {detail.original_transcript || copy.notRecorded}
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1.5">
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
-                  Verified transcript and English translation
+                  {copy.verifiedTranscriptHeading}
                 </span>
                 <p className="text-base text-[var(--text-primary)]">
-                  {detail.edited_transcript || "Not recorded"}
+                  {detail.edited_transcript || copy.notRecorded}
                 </p>
                 <p className="text-sm text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-hairline)]">
-                  {detail.english_translation || "Translation unavailable"}
+                  {detail.english_translation || copy.notRecorded}
                 </p>
               </div>
             </div>
 
             {detail.answers.length > 0 && (
               <div className="space-y-2 pt-2">
-                <h3 className="text-sm font-medium text-[var(--text-secondary)]">Follow-up answers</h3>
+                <h3 className="text-sm font-medium text-[var(--text-secondary)]">
+                  {copy.followupAnswersHeading}
+                </h3>
                 <div className="space-y-2">
                   {detail.answers.map((ans) => (
                     <div
@@ -349,11 +424,12 @@ export function ConsultationDetailView({
                     >
                       <p className="font-medium text-[var(--text-primary)]">{ans.question_text_en}</p>
                       <p className="text-[var(--text-secondary)]">
-                        Verified ({ans.answer_status}): {ans.edited_answer || "Not reported"}
+                        {copy.verifiedPrefix} ({copy.fieldStatuses[ans.answer_status]}):{" "}
+                        {ans.edited_answer || copy.fieldStatuses.not_reported}
                       </p>
                       {ans.original_answer !== ans.edited_answer && (
                         <p className="text-xs text-[var(--text-muted)]">
-                          Original answer: {ans.original_answer}
+                          {copy.originalAnswerPrefix}: {ans.original_answer}
                         </p>
                       )}
                     </div>
@@ -366,7 +442,7 @@ export function ConsultationDetailView({
               <div className="space-y-2 pt-3 border-t border-[var(--border-hairline)]">
                 <h3 className="text-sm font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
                   <History className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-                  Correction history ({detail.corrections.length})
+                  {copy.correctionHistoryHeading} ({detail.corrections.length})
                 </h3>
                 <ul className="space-y-1.5 text-xs sm:text-sm">
                   {detail.corrections.map((c) => (
@@ -391,11 +467,11 @@ export function ConsultationDetailView({
         <aside className="lg:col-span-5 rounded-2xl border border-[var(--doctor-border)] border-t-[3px] border-t-[var(--brand-primary)] bg-[var(--doctor-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5">
           <div className="border-b border-[var(--doctor-border)] pb-3 space-y-1">
             <p className="text-xs font-medium text-[var(--brand-primary)]">
-              Clinician-authored section (separate from AI summary)
+              {copy.clinicianEyebrow}
             </p>
             <h2 className="text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
-              Clinical notes and sign-off
+              {copy.clinicalNotesHeading}
             </h2>
           </div>
 
@@ -405,7 +481,7 @@ export function ConsultationDetailView({
               className="rounded-lg border border-[var(--pine-border)] bg-[var(--pine-tint)] px-3 py-2 text-sm text-[var(--pine-ink)] flex items-center gap-2"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span>Clinical note saved.</span>
+              <span>{copy.noteSavedToast}</span>
             </div>
           )}
 
@@ -415,16 +491,16 @@ export function ConsultationDetailView({
             </div>
           )}
 
-          <form onSubmit={handleAddNote} className="space-y-3">
+          <form onSubmit={handleAddNote} className="print:hidden space-y-3">
             <label htmlFor="doctor-note-input" className="block text-sm font-medium text-[var(--text-primary)]">
-              Add clinical note
+              {copy.addNoteLabel}
             </label>
             <textarea
               id="doctor-note-input"
               rows={4}
               value={noteText}
               onChange={(e) => setNoteText(e.target.value)}
-              placeholder="Write exam findings, assessment, or next steps"
+              placeholder={copy.notePlaceholder}
               className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-base text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
             />
             <label className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)] cursor-pointer">
@@ -434,7 +510,7 @@ export function ConsultationDetailView({
                 onChange={(e) => setMarkReviewed(e.target.checked)}
                 className="h-4 w-4 accent-[var(--brand-primary)]"
               />
-              Mark intake as reviewed
+              {copy.markReviewedCheckbox}
             </label>
             <button
               type="submit"
@@ -442,19 +518,19 @@ export function ConsultationDetailView({
               className="w-full min-h-[44px] rounded-[10px] bg-[var(--brand-primary)] px-4 py-2.5 text-sm sm:text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 cursor-pointer transition-colors"
             >
               {savingNote
-                ? "Saving note..."
+                ? copy.savingNote
                 : markReviewed
-                  ? "Save note and mark reviewed"
-                  : "Save clinical note"}
+                  ? copy.saveAndReviewButton
+                  : copy.saveNoteButton}
             </button>
           </form>
 
           <div className="space-y-3 pt-3 border-t border-[var(--doctor-border)]">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Saved clinical notes ({detail.doctor_notes.length})
+              {copy.savedNotesHeading} ({detail.doctor_notes.length})
             </h3>
             {detail.doctor_notes.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">No clinical notes added yet.</p>
+              <p className="text-sm text-[var(--text-muted)]">{copy.noNotesYet}</p>
             ) : (
               <div className="space-y-2.5">
                 {detail.doctor_notes.map((n) => (
@@ -481,7 +557,7 @@ export function ConsultationDetailView({
             <div className="rounded-xl bg-[var(--pine-tint)] border border-[var(--pine-border)] p-3 text-xs font-medium text-[var(--pine-ink)] flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span className="tabular-nums">
-                Reviewed on {formatClinicTimestamp(detail.reviewed_at)}
+                {copy.reviewedOnPrefix} {formatClinicTimestamp(detail.reviewed_at)}
               </span>
             </div>
           )}

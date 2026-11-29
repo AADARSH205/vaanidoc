@@ -1,8 +1,12 @@
+import { buildLocalizedSummaryFromStructured } from "@/lib/ai/schemas";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import type {
   ConsultationAnswerRecord,
   ConsultationRecord,
   CorrectionRecord,
+  DoctorLanguage,
+  LocalizedSummary,
+  QuestionId,
   StructuredSummary,
 } from "@/lib/clinical/types";
 
@@ -12,6 +16,7 @@ export const SYNTHETIC_DEMO_CODES = new Set([
   "VD-UR9150",
   "VD-MR6391",
   "VD-MK5528",
+  "VD-EN3019",
 ]);
 
 export function isSyntheticDemoCode(code: string | null | undefined): boolean {
@@ -38,6 +43,18 @@ function emptySummary(): StructuredSummary {
     };
   }
   return s;
+}
+
+function buildTrilingualSummaries(
+  summary: StructuredSummary,
+  narratives: Record<DoctorLanguage, string>,
+  overrides: Partial<Record<DoctorLanguage, Partial<Record<QuestionId, string | null>>>>
+): Partial<Record<DoctorLanguage, LocalizedSummary>> {
+  return {
+    en: buildLocalizedSummaryFromStructured(summary, narratives.en, "en", overrides.en),
+    hi: buildLocalizedSummaryFromStructured(summary, narratives.hi, "hi", overrides.hi),
+    mr: buildLocalizedSummaryFromStructured(summary, narratives.mr, "mr", overrides.mr),
+  };
 }
 
 export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsultationSeed[] {
@@ -145,7 +162,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
     uncertainty_note: null,
   };
 
-  // Entry 3: Hindi chest heaviness urgent red flag (chronological order, not triaged)
+  // Entry 3: Hindi chest heaviness urgent red flag
   const s3 = emptySummary();
   s3.main_concern = {
     status: "reported",
@@ -266,6 +283,49 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
     uncertainty_note: "Dosage and frequency not specified.",
   };
 
+  // Entry 6: English headache + light sensitivity
+  const s6 = emptySummary();
+  s6.main_concern = {
+    status: "reported",
+    value: "Right-sided throbbing headache and light sensitivity",
+    source_ref: "initial_transcript",
+    source_quote: "I have had a throbbing headache on the right side since yesterday evening.",
+    uncertain: false,
+    uncertainty_note: null,
+  };
+  s6.symptom_location = {
+    status: "reported",
+    value: "Right temple / head",
+    source_ref: "initial_transcript",
+    source_quote: "right side",
+    uncertain: false,
+    uncertainty_note: null,
+  };
+  s6.duration = {
+    status: "reported",
+    value: "Since yesterday evening",
+    source_ref: "initial_transcript",
+    source_quote: "since yesterday evening",
+    uncertain: false,
+    uncertainty_note: null,
+  };
+  s6.associated_symptoms = {
+    status: "reported",
+    value: "Bright lights feel uncomfortable",
+    source_ref: "question:associated_symptoms",
+    source_quote: "Bright lights make my eyes ache slightly.",
+    uncertain: false,
+    uncertainty_note: null,
+  };
+  s6.allergies = {
+    status: "no",
+    value: null,
+    source_ref: "question:allergies",
+    source_quote: "No known allergies",
+    uncertain: false,
+    uncertainty_note: null,
+  };
+
   return [
     {
       consultation: {
@@ -290,7 +350,28 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         emergency_flag_detected: false,
         structured_summary: s1,
         patient_summary: null,
-        translated_summaries: {},
+        translated_summaries: buildTrilingualSummaries(
+          s1,
+          {
+            en: "Fever and throat pain for 3 days, with moderate discomfort while swallowing. Took one unnamed tablet from a pharmacy; no known allergies.",
+            hi: "तीन दिन से बुख़ार और गले में दर्द है, निगलते समय मध्यम तकलीफ़ होती है. मेडिकल दुकान से ली एक अज्ञात गोली खाई; कोई एलर्जी नहीं बताई.",
+            mr: "तीन दिवसांपासून ताप आणि घशात दुखत आहे, गिळताना मध्यम त्रास होतो. दुकानातून घेतलेली एक अज्ञात गोळी खाल्ली; कोणतीही अॅलर्जी नाही.",
+          },
+          {
+            hi: {
+              main_concern: "बुख़ार और गले में दर्द",
+              symptom_location: "गला",
+              duration: "3 दिन",
+              severity: "मध्यम, निगलने में कठिनाई",
+            },
+            mr: {
+              main_concern: "ताप आणि घशात दुखणे",
+              symptom_location: "घसा",
+              duration: "3 दिवस",
+              severity: "मध्यम, गिळताना दुखते",
+            },
+          }
+        ),
         idempotency_key: "demo-seed-key-01",
         patient_confirmed: true,
         patient_confirmed_at: ts(15),
@@ -351,7 +432,30 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         emergency_flag_detected: false,
         structured_summary: s2,
         patient_summary: null,
-        translated_summaries: {},
+        translated_summaries: buildTrilingualSummaries(
+          s2,
+          {
+            en: "Dry cough and mild evening fever for 2 days, worse at night. Taking no new medicines; daily blood pressure medication for 4 years.",
+            hi: "दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार, जो रात में बढ़ जाता है. अभी कोई नई दवा नहीं ली; 4 साल से ब्लड प्रेशर की नियमित दवा चालू.",
+            mr: "दोन दिवसांपासून कोरडा खोकला आणि संध्याकाळी सौम्य ताप, रात्री खोकला वाढतो. नवीन औषध घेतलेले नाही; 4 वर्षांपासून रक्तदाबाची गोळी सुरू.",
+          },
+          {
+            hi: {
+              main_concern: "सूखी खाँसी और शाम को हल्का बुख़ार",
+              symptom_location: "गला / छाती",
+              duration: "2 दिन",
+              severity: "हल्का से मध्यम, रात को अधिक",
+              relevant_history: "4 साल से ब्लड प्रेशर की गोली",
+            },
+            mr: {
+              main_concern: "कोरडा खोकला आणि संध्याकाळी सौम्य ताप",
+              symptom_location: "घसा / छाती",
+              duration: "2 दिवस",
+              severity: "सौम्य ते मध्यम, रात्री जास्त",
+              relevant_history: "4 वर्षांपासून रक्तदाबाची गोळी",
+            },
+          }
+        ),
         idempotency_key: "demo-seed-key-02",
         patient_confirmed: true,
         patient_confirmed_at: ts(28),
@@ -421,7 +525,26 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         emergency_flag_detected: true,
         structured_summary: s3,
         patient_summary: null,
-        translated_summaries: {},
+        translated_summaries: buildTrilingualSummaries(
+          s3,
+          {
+            en: "Chest heaviness and mild dizziness reported since morning. Patient unsure of medicine allergies.",
+            hi: "सुबह से सीने में भारीपन और हल्का चक्कर बताया है. दवाइयों की एलर्जी के बारे में मरीज़ को जानकारी नहीं है.",
+            mr: "सकाळपासून छातीत जडपणा आणि थोडी चक्कर येत असल्याचे नोंदवले आहे. औषधांच्या अॅलर्जीबाबत रुग्णाला माहित नाही.",
+          },
+          {
+            hi: {
+              main_concern: "सीने में भारीपन और हल्का चक्कर",
+              symptom_location: "सीना / छाती",
+              duration: "आज सुबह से",
+            },
+            mr: {
+              main_concern: "छातीत जडपणा आणि थोडी चक्कर",
+              symptom_location: "छाती",
+              duration: "आज सकाळपासून",
+            },
+          }
+        ),
         idempotency_key: "demo-seed-key-03",
         patient_confirmed: true,
         patient_confirmed_at: ts(42),
@@ -463,7 +586,28 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         emergency_flag_detected: false,
         structured_summary: s4,
         patient_summary: null,
-        translated_summaries: {},
+        translated_summaries: buildTrilingualSummaries(
+          s4,
+          {
+            en: "Right ear pain with slightly muffled hearing since last night; sharp tenderness to touch. No known allergies.",
+            hi: "कल रात से दाहिने कान में दर्द और थोड़ा कम सुनाई देने की शिकायत; छूने पर तेज़ दर्द. कोई एलर्जी नहीं.",
+            mr: "काल रात्रीपासून उजव्या कानात दुखणे आणि थोडे कमी ऐकू येणे; स्पर्श केल्यास तीव्र वेदना. कोणतीही अॅलर्जी नाही.",
+          },
+          {
+            hi: {
+              main_concern: "दाहिने कान में दर्द और कम सुनाई देना",
+              symptom_location: "दाहिना कान",
+              duration: "कल रात से",
+              severity: "छूने पर तेज़ दर्द",
+            },
+            mr: {
+              main_concern: "उजव्या कानात दुखणे आणि कमी ऐकू येणे",
+              symptom_location: "उजवा कान",
+              duration: "काल रात्रीपासून",
+              severity: "स्पर्श केल्यास तीव्र दुखते",
+            },
+          }
+        ),
         idempotency_key: "demo-seed-key-04",
         patient_confirmed: true,
         patient_confirmed_at: ts(65),
@@ -523,7 +667,30 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         emergency_flag_detected: false,
         structured_summary: s5,
         patient_summary: null,
-        translated_summaries: {},
+        translated_summaries: buildTrilingualSummaries(
+          s5,
+          {
+            en: "Upper abdominal pain and post-meal nausea for 5 days (patient corrected duration from 2 to 5 days). Takes antacid syrup occasionally.",
+            hi: "पाँच दिन से ऊपरी पेट में दर्द और खाने के बाद मतली (मरीज़ ने अवधि 2 से बदलकर 5 दिन की). कभी-कभी एंटासिड सिरप लेते हैं.",
+            mr: "पाच दिवसांपासून पोटाच्या वरच्या भागात दुखणे आणि मळमळ (रुग्णाने कालावधी 2 ऐवजी 5 दिवस असा दुरुस्त केला). कधीतरी अँटासिड सिरप घेतात.",
+          },
+          {
+            hi: {
+              main_concern: "ऊपरी पेट में दर्द और मतली",
+              symptom_location: "ऊपरी पेट",
+              duration: "5 दिन",
+              associated_symptoms: "भोजन के बाद मतली",
+              current_medications: "कभी-कभी एंटासिड सिरप",
+            },
+            mr: {
+              main_concern: "पोटाच्या वरच्या भागात दुखणे आणि मळमळ",
+              symptom_location: "पोटाचा वरचा भाग",
+              duration: "5 दिवस",
+              associated_symptoms: "जेवणानंतर मळमळ",
+              current_medications: "कधीतरी अँटासिड सिरप",
+            },
+          }
+        ),
         idempotency_key: "demo-seed-key-05",
         patient_confirmed: true,
         patient_confirmed_at: ts(95),
@@ -556,6 +723,80 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
       ],
       doctorNoteText:
         "Soft abdomen on exam with mild epigastric tenderness. Reviewed antacid usage and advised small, bland meals with hydration.",
+    },
+    {
+      consultation: {
+        id: "66666666-6666-4666-8666-666666666666",
+        consultation_code: "VD-EN3019",
+        clinic_id: "default-clinic",
+        session_token_hash: "seeded-demo-hash-06",
+        patient_language: "en",
+        consent_given: true,
+        consent_timestamp: ts(110),
+        status: "submitted",
+        original_transcript: "I have had a throbbing headache on the right side since yesterday evening.",
+        edited_transcript: "I have had a throbbing headache on the right side since yesterday evening.",
+        english_translation: "I have had a throbbing headache on the right side since yesterday evening.",
+        uncertain_segments: [],
+        emergency_flag_detected: false,
+        structured_summary: s6,
+        patient_summary: null,
+        translated_summaries: buildTrilingualSummaries(
+          s6,
+          {
+            en: "Right-sided throbbing headache since yesterday evening, accompanied by mild discomfort from bright lights. No known allergies.",
+            hi: "कल शाम से सिर के दाहिने हिस्से में धड़कता हुआ दर्द और तेज़ रोशनी से हल्की परेशानी. कोई ज्ञात एलर्जी नहीं.",
+            mr: "काल संध्याकाळपासून डोक्याच्या उजव्या बाजूला ठणकणारी डोकेदुखी आणि प्रखर प्रकाशाचा त्रास. कोणतीही अॅलर्जी नाही.",
+          },
+          {
+            hi: {
+              main_concern: "दाहिनी तरफ सिरदर्द और रोशनी से परेशानी",
+              symptom_location: "सिर का दाहिना हिस्सा",
+              duration: "कल शाम से",
+              associated_symptoms: "तेज़ रोशनी से आँखों में तकलीफ़",
+            },
+            mr: {
+              main_concern: "उजव्या बाजूची डोकेदुखी आणि प्रकाशाचा त्रास",
+              symptom_location: "डोक्याची उजवी बाजू",
+              duration: "काल संध्याकाळपासून",
+              associated_symptoms: "प्रखर प्रकाशात डोळ्यांना त्रास",
+            },
+          }
+        ),
+        idempotency_key: "demo-seed-key-06",
+        patient_confirmed: true,
+        patient_confirmed_at: ts(110),
+        reviewed_at: null,
+        reviewed_by_demo: false,
+        created_at: ts(110),
+        updated_at: ts(110),
+      },
+      answers: [
+        {
+          question_id: "associated_symptoms",
+          question_text_patient_lang: "Are you also having any other symptoms such as fever, nausea, dizziness, or cough?",
+          question_text_en: "Are you also having any other symptoms such as fever, nausea, dizziness, or cough?",
+          answer_status: "reported",
+          original_answer: "Bright lights make my eyes ache slightly.",
+          edited_answer: "Bright lights make my eyes ache slightly.",
+          english_translation: "Bright lights make eyes ache slightly.",
+          uncertain: false,
+          uncertainty_reason: null,
+        },
+        {
+          question_id: "allergies",
+          question_text_patient_lang: "Do you have any known allergies to medicines, foods, or anything else?",
+          question_text_en: "Do you have any known allergies to medicines, foods, or anything else?",
+          answer_status: "no",
+          original_answer: "No known allergies",
+          edited_answer: "No known allergies",
+          english_translation: "No known allergies.",
+          uncertain: false,
+          uncertainty_reason: null,
+        },
+      ],
+      corrections: [],
+      doctorNoteText: null,
     },
   ];
 }

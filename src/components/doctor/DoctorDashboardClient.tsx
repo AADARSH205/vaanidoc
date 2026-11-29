@@ -11,6 +11,8 @@ import type {
   PatientLanguage,
 } from "@/lib/clinical/types";
 import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
+import { getQueueCardNarrative } from "@/lib/ai/doctor-queue-translator";
+import { getDoctorCopy } from "@/lib/i18n/doctor";
 import { formatClinicTimestamp } from "@/lib/format-date";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
@@ -39,15 +41,20 @@ export function DoctorDashboardClient({
 
   const debouncedQuery = useDebounce(searchQuery, 260);
   const firstMountRef = useRef(true);
+  const copy = getDoctorCopy(doctor.preferred_language);
 
-  async function refreshQueue(nextStatus: "all" | "submitted" | "reviewed", q: string) {
+  async function refreshQueue(
+    nextStatus: "all" | "submitted" | "reviewed",
+    q: string,
+    timeoutMs = 25_000
+  ) {
     setLoadingList(true);
     setActionError(null);
     try {
       const params = new URLSearchParams({ status: nextStatus });
       if (q.trim()) params.set("q", q.trim());
       const res = await fetchWithTimeout(`/api/doctor/consultations?${params.toString()}`, {
-        timeoutMs: 12_000,
+        timeoutMs,
       });
       if (res.ok) {
         const data = (await res.json()) as { consultations: ConsultationRecord[] };
@@ -72,6 +79,7 @@ export function DoctorDashboardClient({
 
   async function handleLanguageChange(lang: DoctorLanguage) {
     setActionError(null);
+    setLoadingList(true);
     try {
       const res = await fetchWithTimeout("/api/doctor/preferences", {
         method: "PATCH",
@@ -82,9 +90,14 @@ export function DoctorDashboardClient({
       if (res.ok) {
         const data = (await res.json()) as { profile: DoctorProfileRecord };
         setDoctor(data.profile);
+        await refreshQueue(statusFilter, searchQuery, 25_000);
+      } else {
+        setActionError("Could not update language preference.");
+        setLoadingList(false);
       }
     } catch {
       setActionError("Could not update language preference.");
+      setLoadingList(false);
     }
   }
 
@@ -118,14 +131,14 @@ export function DoctorDashboardClient({
 
       <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-8 py-3.5">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]">
+          <div className="flex items-center gap-4 min-w-0">
+            <Link href="/" className="rounded-lg shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]">
               <BrandMark size="sm" />
             </Link>
             <span className="hidden sm:inline-block h-5 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
-            <div>
+            <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
-                Outpatient intake queue
+                {copy.queueTitle}
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
                 {doctor.full_name} · {clinicLabel}
@@ -135,7 +148,7 @@ export function DoctorDashboardClient({
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-2">
-              Summary language
+              {copy.summaryLanguageLabel}
               <select
                 value={doctor.preferred_language}
                 onChange={(e) => handleLanguageChange(e.target.value as DoctorLanguage)}
@@ -153,7 +166,7 @@ export function DoctorDashboardClient({
               className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <LogOut className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              Sign out
+              {copy.signOutButton}
             </button>
           </div>
         </div>
@@ -162,19 +175,19 @@ export function DoctorDashboardClient({
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-6 sm:py-8 space-y-6">
         <section aria-label="Queue overview" className="grid grid-cols-3 gap-3 sm:gap-4">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-            <p className="text-xs text-[var(--text-muted)]">Shown in view</p>
+            <p className="text-xs text-[var(--text-muted)]">{copy.shownInView}</p>
             <p className="text-2xl sm:text-[28px] font-medium text-[var(--text-primary)] tabular-nums mt-1 leading-none">
               {counts.total}
             </p>
           </div>
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-            <p className="text-xs text-[var(--text-muted)]">Pending review</p>
+            <p className="text-xs text-[var(--text-muted)]">{copy.pendingReview}</p>
             <p className="text-2xl sm:text-[28px] font-medium text-[var(--brand-primary)] tabular-nums mt-1 leading-none">
               {counts.pending}
             </p>
           </div>
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
-            <p className="text-xs text-[var(--text-muted)]">Reviewed</p>
+            <p className="text-xs text-[var(--text-muted)]">{copy.reviewedLabel}</p>
             <p className="text-2xl sm:text-[28px] font-medium text-[var(--pine-primary)] tabular-nums mt-1 leading-none">
               {counts.reviewed}
             </p>
@@ -183,7 +196,7 @@ export function DoctorDashboardClient({
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+            <div className="inline-flex flex-wrap rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
               {(["all", "submitted", "reviewed"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -195,17 +208,18 @@ export function DoctorDashboardClient({
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                   }`}
                 >
-                  {tab === "all" ? "All" : tab === "submitted" ? "Pending review" : "Reviewed"}
+                  {tab === "all" ? copy.filterAll : tab === "submitted" ? copy.pendingReview : copy.reviewedLabel}
                 </button>
               ))}
             </div>
 
-            <div className="inline-flex rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+            <div className="inline-flex flex-wrap rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
               {(
                 [
-                  { id: "all", label: "All languages" },
-                  { id: "mr", label: "Marathi" },
-                  { id: "hi", label: "Hindi" },
+                  { id: "all", label: copy.filterAllLangs },
+                  { id: "mr", label: copy.langNames.mr },
+                  { id: "hi", label: copy.langNames.hi },
+                  { id: "en", label: copy.langNames.en },
                 ] as const
               ).map((item) => (
                 <button
@@ -241,7 +255,7 @@ export function DoctorDashboardClient({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search code or symptom"
+                placeholder={copy.searchPlaceholder}
                 className="w-full min-h-[40px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
               />
             </div>
@@ -249,13 +263,13 @@ export function DoctorDashboardClient({
               type="submit"
               className="min-h-[40px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
             >
-              Search
+              {copy.searchButton}
             </button>
           </form>
         </div>
 
         <p className="text-xs text-[var(--text-muted)]">
-          Sorted chronologically by submission time. VaaniDoc does not triage or reorder patients. Items marked Synthetic sample contain fictional demonstration records.
+          {copy.queueDisclaimer}
         </p>
 
         {actionError && (
@@ -266,16 +280,21 @@ export function DoctorDashboardClient({
 
         {loadingList ? (
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
-            Updating queue...
+            {copy.updatingQueue}
           </div>
         ) : visibleConsultations.length === 0 ? (
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center text-base text-[var(--text-secondary)]">
-            No submitted consultations match the current filter.
+            {copy.noMatchingRows}
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_1px_3px_rgba(17,24,39,0.04)] overflow-hidden">
             {visibleConsultations.map((c) => {
               const synthetic = isSyntheticDemoCode(c.consultation_code);
+              const cardNarrative = getQueueCardNarrative(c, doctor.preferred_language);
+              const rawPatientText = c.edited_transcript || c.original_transcript;
+              const showRawSubline =
+                Boolean(rawPatientText.trim()) &&
+                rawPatientText.trim() !== cardNarrative.trim();
               return (
                 <Link
                   key={c.id}
@@ -290,12 +309,12 @@ export function DoctorDashboardClient({
                         </span>
 
                         <span className="text-xs font-medium text-[var(--text-secondary)]">
-                          {c.patient_language === "mr" ? "Marathi" : "Hindi"}
+                          {copy.langNames[c.patient_language]}
                         </span>
 
                         {synthetic && (
                           <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-uncertain-ink)]">
-                            Synthetic sample
+                            {copy.syntheticBadge}
                           </span>
                         )}
 
@@ -315,32 +334,32 @@ export function DoctorDashboardClient({
                                 : "text-[var(--text-secondary)]"
                             }
                           >
-                            {c.status === "reviewed" ? "Reviewed" : "Pending review"}
+                            {c.status === "reviewed" ? copy.reviewedLabel : copy.pendingReview}
                           </span>
                         </span>
 
                         {c.uncertain_segments.length > 0 && (
                           <span className="text-xs font-medium text-[var(--status-uncertain-ink)]">
-                            {c.uncertain_segments.length} unclear segment
-                            {c.uncertain_segments.length > 1 ? "s" : ""}
+                            {c.uncertain_segments.length}{" "}
+                            {c.uncertain_segments.length > 1 ? copy.unclearPlural : copy.unclearSingular}
                           </span>
                         )}
 
                         {c.emergency_flag_detected && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-[var(--status-emergency-bg)] border border-[var(--status-emergency-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-emergency-ink)]">
                             <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                            Urgent symptoms mentioned
+                            {copy.urgentSymptomsBadge}
                           </span>
                         )}
                       </div>
 
                       <p className="text-sm sm:text-base font-medium text-[var(--text-primary)] line-clamp-2">
-                        {c.english_translation || c.edited_transcript || c.original_transcript}
+                        {cardNarrative}
                       </p>
 
-                      {c.edited_transcript && (
+                      {showRawSubline && (
                         <p className="text-xs sm:text-sm text-[var(--text-muted)] line-clamp-1">
-                          {c.edited_transcript}
+                          {rawPatientText}
                         </p>
                       )}
                     </div>

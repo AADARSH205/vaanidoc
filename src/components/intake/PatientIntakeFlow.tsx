@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mic, RefreshCw, Save, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mic, RefreshCw, Save, ShieldCheck, Volume2 } from "lucide-react";
 import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import type { FormattedNextQuestion } from "@/lib/ai/intake-coordinator";
 import { getPatientCopy } from "@/lib/i18n/patient";
@@ -44,6 +44,8 @@ export function PatientIntakeFlow({
   const [isDemoMode, setIsDemoMode] = useState(initialDemoMode);
   const [loading, setLoading] = useState(!initialSubmittedCode);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingQuestionAudio, setLoadingQuestionAudio] = useState(false);
+  const [questionAudioFailed, setQuestionAudioFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const copy = getPatientCopy(language);
@@ -247,12 +249,37 @@ export function PatientIntakeFlow({
       };
       setDetail(data.detail);
       setNextQuestion(data.nextQuestion);
+      setQuestionAudioFailed(false);
       if (!data.nextQuestion) setStep("review");
     } catch (err) {
       setError(mapErrorMessage(err));
       throw err;
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handlePlayQuestionAudio() {
+    if (!detail || !nextQuestion) return;
+    setLoadingQuestionAudio(true);
+    setQuestionAudioFailed(false);
+    try {
+      const res = await fetchWithTimeout("/api/intake/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
+        body: JSON.stringify({ consultationId: detail.id, questionId: nextQuestion.id }),
+      });
+      if (!res.ok) throw new Error("tts_failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch {
+      setQuestionAudioFailed(true);
+    } finally {
+      setLoadingQuestionAudio(false);
     }
   }
 
@@ -381,13 +408,13 @@ export function PatientIntakeFlow({
           <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
             <div className="space-y-2">
               <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--text-primary)] leading-snug">
-                तुमची भाषा निवडा / अपनी भाषा चुनें
+                तुमची भाषा निवडा / अपनी भाषा चुनें / Choose your language
               </h1>
               <p className="text-base text-[var(--text-secondary)]">
-                तुमचा त्रास सांगण्यासाठी मराठी निवडा · अपनी परेशानी बताने के लिए हिंदी चुनें
+                मराठी, हिन्दी, किंवा English मध्ये तुमचा त्रास सहजपणे सांगा.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <button
                 type="button"
                 lang="mr"
@@ -418,6 +445,22 @@ export function PatientIntakeFlow({
                 </span>
                 <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
                   हिन्दी में आगे बढ़ें
+                </span>
+              </button>
+              <button
+                type="button"
+                lang="en"
+                onClick={() => {
+                  setLanguage("en");
+                  setStep("consent");
+                }}
+                className="min-h-[96px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-5 text-left hover:border-[var(--brand-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] cursor-pointer transition-colors"
+              >
+                <span className="block text-2xl font-semibold text-[var(--text-primary)]">
+                  English
+                </span>
+                <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
+                  Continue in English
                 </span>
               </button>
             </div>
@@ -541,7 +584,7 @@ export function PatientIntakeFlow({
               />
             )}
 
-            {detail.english_translation && (
+            {detail.english_translation && language !== "en" && (
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1">
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
                   {copy.transcriptReviewTranslationLabel}
@@ -584,12 +627,30 @@ export function PatientIntakeFlow({
               </button>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-[var(--text-muted)]">{copy.followupTitle}</p>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[var(--text-muted)]">{copy.followupTitle}</p>
+                <button
+                  type="button"
+                  disabled={loadingQuestionAudio}
+                  onClick={handlePlayQuestionAudio}
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-tint-border)] bg-[var(--brand-tint)] px-3 py-1 text-xs font-medium text-[var(--brand-accent-ink)] hover:opacity-90 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-opacity"
+                >
+                  {loadingQuestionAudio ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                  {loadingQuestionAudio ? copy.listeningLoading : copy.listenQuestionButton}
+                </button>
+              </div>
               <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] leading-snug">
                 {nextQuestion.promptPatientLang}
               </h1>
               <p className="text-sm text-[var(--text-muted)]">{copy.answerVoiceHint}</p>
+              {questionAudioFailed && (
+                <p className="text-xs text-[var(--text-muted)]">{copy.ttsUnavailableNote}</p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2.5">

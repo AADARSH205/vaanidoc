@@ -1,4 +1,4 @@
-export type PatientLanguage = "mr" | "hi";
+export type PatientLanguage = "mr" | "hi" | "en";
 export type DoctorLanguage = "en" | "hi" | "mr";
 export type ConsultationStatus = "draft" | "submitted" | "reviewed";
 export type FieldStatus = "reported" | "no" | "unknown" | "not_reported";

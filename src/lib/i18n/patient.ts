@@ -69,6 +69,7 @@ export interface PatientCopy {
   confirmSubtitle: string;
   confirmFinalNotice: string;
   listenSummaryButton: string;
+  listenQuestionButton: string;
   listeningLoading: string;
   ttsUnavailableNote: string;
   uncertaintyWarningTitle: string;
@@ -179,6 +180,7 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     confirmFinalNotice:
       "हे वैद्यकीय निदान किंवा उपचार नाही. माहिती डेटाबेसमध्ये सुरक्षित नोंदवली गेल्यानंतरच नोंदणी क्रमांक दिसेल.",
     listenSummaryButton: "सारांश ऐका",
+    listenQuestionButton: "प्रश्न ऐका",
     listeningLoading: "आवाज तयार होत आहे...",
     ttsUnavailableNote: "आवाज सध्या सुरू होत नाही; कृपया वरचा मजकूर वाचून तपासा.",
     uncertaintyWarningTitle: "कृपया ही अस्पष्ट माहिती नीट तपासा",
@@ -287,6 +289,7 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     confirmFinalNotice:
       "यह कोई मेडिकल निदान या सलाह नहीं है. डेटाबेस में सुरक्षित सेव होने के बाद ही पंजीकरण नंबर दिखेगा.",
     listenSummaryButton: "सारांश सुनें",
+    listenQuestionButton: "सवाल सुनें",
     listeningLoading: "आवाज़ तैयार हो रही है...",
     ttsUnavailableNote: "अभी आवाज़ नहीं चल पा रही है; कृपया ऊपर लिखा पाठ पढ़ लें.",
     uncertaintyWarningTitle: "कृपया इस अस्पष्ट हिस्से को ध्यान से जाँचें",
@@ -299,6 +302,115 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     doneNewPatientButton: "पूरा हुआ, नया मरीज़",
     notReportedShort: "दर्ज नहीं",
     genericError: "तकनीकी समस्या आई है. कृपया दोबारा प्रयास करें.",
+  },
+  en: {
+    appName: "VaaniDoc",
+    tagline: "Every patient heard, in their own voice.",
+    nonDiagnosticNotice:
+      "This assistant records your symptoms before your appointment. It does not diagnose, prescribe, or recommend treatment.",
+    demoModeBanner:
+      "Preview mode: synthetic sample data stored in memory only (not saved to a clinic database).",
+    newPatientReset: "New patient",
+    stepLabels: ["Language", "Consent", "Speak", "Transcript", "Questions", "Edit", "Submit"],
+    chooseLanguageTitle: "Choose your language",
+    chooseLanguageSubtitle: "Select Marathi, Hindi, or English to explain your health concern.",
+    consentTitle: "Privacy and initial consent",
+    consentSeparateNote:
+      "This initial consent only lets us capture and organize your words. Before anything goes to your doctor, you will review and confirm the final summary separately.",
+    consentPoints: [
+      "Your described symptoms, follow-up answers, and corrections will be recorded.",
+      "Your original words stay preserved while a structured summary is prepared for your doctor.",
+      "Raw audio recordings are not saved by default; only verified text is stored.",
+      "Only authorized doctors at this clinic can view your submission.",
+    ],
+    consentCheckbox: "I consent to recording my intake details to prepare a summary for my doctor.",
+    consentButton: "Continue",
+    voiceTitle: "Describe what brings you in",
+    voiceSubtitle: "Tap the microphone and speak naturally, or type below.",
+    micRequesting: "Checking microphone permission...",
+    micReady: "Ready to listen",
+    micListening: "Listening, speak comfortably",
+    micProcessing: "Converting speech to text...",
+    micSuccessCaptured: "Speech captured cleanly.",
+    micPermissionDenied:
+      "Microphone permission was denied. Allow access in your browser settings or type below.",
+    micHardwareNotFound:
+      "No microphone was detected on this device. Please type your concern below.",
+    micTooShort:
+      "Audio was too quiet, short, or steady background noise. Please try again clearly or type below.",
+    transcriptionFailed:
+      "Could not transcribe that recording. Please retry or type below.",
+    networkTimeoutError:
+      "The network took too long to respond. Please retry; your text is preserved.",
+    startRecording: "Start speaking",
+    stopRecording: "Stop and continue",
+    cancelRecording: "Cancel",
+    retryRecording: "Try again",
+    typeInsteadLabel: "Or type here instead",
+    typeInsteadPlaceholder: "Example: I have had a dry cough and mild fever for three days",
+    submitTextButton: "Use this text",
+    sampleChipsLabel: "Synthetic sample phrases (for testing only, not real patient data)",
+    samplePhrases: [
+      {
+        label: "Synthetic: Fever and sore throat",
+        text: "I have had fever and pain when swallowing for the last three days.",
+      },
+      {
+        label: "Synthetic: Unclear complaint",
+        text: "Feeling a bit off",
+      },
+      {
+        label: "Synthetic: Chest tightness (urgent alert)",
+        text: "I have chest pain and trouble breathing since this morning.",
+      },
+    ],
+    transcriptReviewTitle: "Review what we captured",
+    transcriptReviewSubtitle:
+      "Fix any misheard words below or re-record. Your original words remain saved in history.",
+    transcriptReviewFieldLabel: "Captured complaint (English)",
+    transcriptReviewTranslationLabel: "Prepared clinical wording",
+    transcriptReviewContinue: "Looks right, continue to questions",
+    transcriptReviewRerecord: "Re-record",
+    followupTitle: "Follow-up question",
+    followupSubtitle: "One clinician-approved question at a time so nothing important is missed.",
+    answerVoiceHint: "Answer by speaking or typing",
+    quickNo: "No",
+    quickUnknown: "Unknown",
+    skipToReview: "Skip to review",
+    emergencyTitle: "Urgent symptoms noticed: seek immediate help",
+    emergencyBody:
+      "Your description includes symptoms that may need urgent medical attention. Please alert clinic staff right away or call 108 / 112.",
+    emergencyExpressFinish: "Finish review and send now",
+    emergencyStopHelp: "Stop intake and get help",
+    reviewTitle: "Review and correct all details",
+    reviewSubtitle:
+      "Check your main concern and follow-up answers before final confirmation.",
+    originalStoryLabel: "Your main concern",
+    originalPreservedBadge: "Your original unedited transcript remains preserved for the doctor",
+    answersSectionLabel: "Follow-up answers",
+    saveEditButton: "Save change",
+    voiceReRecordButton: "Re-record",
+    editSavedNote: "Change saved and recorded in correction history.",
+    proceedConfirmButton: "View final summary",
+    confirmTitle: "Final confirmation and submit",
+    confirmSubtitle:
+      "This summary is built from your verified words. It will be shared with your doctor only after you confirm below.",
+    confirmFinalNotice:
+      "This is not a clinical diagnosis or treatment plan. Your consultation code appears only after database persistence succeeds.",
+    listenSummaryButton: "Listen to summary",
+    listenQuestionButton: "Listen to question",
+    listeningLoading: "Preparing audio...",
+    ttsUnavailableNote: "Audio playback is unavailable right now; please read the summary above.",
+    uncertaintyWarningTitle: "Please check uncertain items carefully",
+    confirmCheckbox: "I have reviewed this summary and confirm it matches what I want to share.",
+    confirmSubmitButton: "Confirm and submit to doctor",
+    backToEditButton: "Back to edit",
+    submittedTitle: "Your intake has been saved",
+    submittedSubtitle: "Show this reference code at the reception desk or to your doctor.",
+    consultationIdLabel: "Consultation code",
+    doneNewPatientButton: "Done, next patient",
+    notReportedShort: "Not reported",
+    genericError: "Something went wrong while saving. Please try again.",
   },
 };
 

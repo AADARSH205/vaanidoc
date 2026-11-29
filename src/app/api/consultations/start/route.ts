@@ -17,7 +17,7 @@ function getAllowedClinicIds(): Set<string> {
 }
 
 const StartSchema = z.object({
-  patientLanguage: z.enum(["mr", "hi"]),
+  patientLanguage: z.enum(["mr", "hi", "en"]),
   consentGiven: z.literal(true, {
     errorMap: () => ({ message: "Patient consent is required before starting intake." }),
   }),

@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { APPROVED_QUESTION_IDS, getLocalizedPrompt } from "@/lib/clinical/question-bank";
+import type { QuestionId } from "@/lib/clinical/types";
 import { synthesizeSummarySpeech } from "@/lib/ai/gemini-intake";
 import { getIntakeRepository } from "@/lib/db/repository";
 import { enforceRateLimit } from "@/lib/http/rate-limit";
@@ -7,6 +9,7 @@ import { handleRouteError, parseJsonBody, requirePatientTokenHash } from "@/lib/
 
 const TtsSchema = z.object({
   consultationId: z.string().uuid(),
+  questionId: z.enum(APPROVED_QUESTION_IDS as [QuestionId, ...QuestionId[]]).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -17,17 +20,18 @@ export async function POST(req: NextRequest) {
     const repo = getIntakeRepository();
 
     const detail = await repo.findByIdForPatient(body.consultationId, tokenHash);
-    const summaryText =
-      detail.patient_summary?.narrative ||
-      detail.edited_transcript ||
-      detail.original_transcript;
+    const textToSpeak = body.questionId
+      ? getLocalizedPrompt(body.questionId, detail.patient_language)
+      : detail.patient_summary?.narrative ||
+        detail.edited_transcript ||
+        detail.original_transcript;
 
-    if (!summaryText.trim()) {
-      return NextResponse.json({ error: "No summary text available for speech synthesis." }, { status: 400 });
+    if (!textToSpeak.trim()) {
+      return NextResponse.json({ error: "No text available for speech synthesis." }, { status: 400 });
     }
 
     const { wavBuffer, mimeType } = await synthesizeSummarySpeech(
-      summaryText,
+      textToSpeak,
       detail.patient_language
     );
 

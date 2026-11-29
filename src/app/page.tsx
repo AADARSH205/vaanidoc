@@ -49,7 +49,7 @@ export default function HomePage() {
               Every patient heard, in their own voice
             </h1>
             <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed">
-              Patients often struggle to describe nuanced symptoms when they and their doctor do not share a language. Speak naturally in Marathi or Hindi before your consultation, review every captured word, and share a clear summary in the doctor&apos;s language.
+              Patients often struggle to describe nuanced symptoms when they and their doctor do not share a language. Speak naturally in Marathi, Hindi, or English before your consultation, review every captured word, and share a clear summary in the doctor&apos;s language.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
@@ -57,7 +57,7 @@ export default function HomePage() {
                 className="min-h-[48px] inline-flex items-center gap-2 rounded-[10px] bg-[var(--brand-primary)] px-5 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] transition-colors"
               >
                 <Mic className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
-                Start patient intake (मराठी / हिन्दी)
+                Start patient intake (मराठी / हिन्दी / EN)
                 <ArrowRight className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
               </Link>
               <Link
@@ -95,7 +95,7 @@ export default function HomePage() {
                 01 Speak
               </span>
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Explain in Marathi or Hindi
+                Explain in Marathi, Hindi, or English
               </h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 Pick your language, confirm initial recording consent, and describe symptoms by voice (16kHz PCM streaming) or typing. One clinician-approved follow-up question at a time clarifies missing details.
@@ -149,7 +149,7 @@ export default function HomePage() {
                 <span>Supported languages</span>
               </div>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Marathi and Hindi interfaces, speech transcription, and summary readback for patients. English, Hindi, and Marathi structured summaries for authorized doctors.
+                Marathi, Hindi, and English interfaces, speech transcription, and summary readback for patients. English, Hindi, and Marathi structured summaries for authorized doctors.
               </p>
             </div>
 

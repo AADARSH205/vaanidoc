@@ -568,6 +568,26 @@ export class InMemoryDemoRepository implements IntakeRepository {
   }
 }
 
+function normalizeHydratedConsultation(row: ConsultationRecord): ConsultationRecord {
+  const rawSummaries = (row.translated_summaries ?? {}) as Record<string, unknown>;
+  const langOverride = rawSummaries.__patient_lang_override;
+  const resolvedLang: PatientLanguage =
+    langOverride === "en" || langOverride === "mr" || langOverride === "hi"
+      ? langOverride
+      : row.patient_language;
+  const cleanSummaries: Partial<Record<DoctorLanguage, LocalizedSummary>> = {};
+  for (const k of ["en", "hi", "mr"] as const) {
+    if (rawSummaries[k]) {
+      cleanSummaries[k] = rawSummaries[k] as LocalizedSummary;
+    }
+  }
+  return {
+    ...row,
+    patient_language: resolvedLang,
+    translated_summaries: cleanSummaries,
+  };
+}
+
 export class SupabaseIntakeRepository implements IntakeRepository {
   private db() {
     return createSupabaseServiceClient();
@@ -622,7 +642,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     }));
 
     return {
-      ...(consultation as ConsultationRecord),
+      ...normalizeHydratedConsultation(consultation as ConsultationRecord),
       answers: (answers ?? []) as ConsultationAnswerRecord[],
       corrections: (corrections ?? []) as CorrectionRecord[],
       doctor_notes: mappedNotes,
@@ -633,20 +653,49 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     if (!input.consentGiven) throw new ConsentRequiredError();
     const now = new Date().toISOString();
     const client = this.db();
-    const { data, error } = await client
+    const code = createConsultationCode();
+    const emptySummary = createEmptyStructuredSummary();
+
+    let { data, error } = await client
       .from("consultations")
       .insert({
-        consultation_code: createConsultationCode(),
+        consultation_code: code,
         clinic_id: input.clinicId,
         session_token_hash: input.sessionTokenHash,
         patient_language: input.patientLanguage,
         consent_given: true,
         consent_timestamp: now,
         status: "draft",
-        structured_summary: createEmptyStructuredSummary(),
+        structured_summary: emptySummary,
       })
       .select("*")
       .single();
+
+    // Compatibility guard if live DB has not yet applied 002_add_english_patient_language.sql
+    if (
+      error &&
+      input.patientLanguage === "en" &&
+      error.code === "23514" &&
+      error.message.includes("consultations_patient_language_check")
+    ) {
+      const retry = await client
+        .from("consultations")
+        .insert({
+          consultation_code: code,
+          clinic_id: input.clinicId,
+          session_token_hash: input.sessionTokenHash,
+          patient_language: "hi",
+          consent_given: true,
+          consent_timestamp: now,
+          status: "draft",
+          structured_summary: emptySummary,
+          translated_summaries: { __patient_lang_override: "en" },
+        })
+        .select("*")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) throw new Error(`Failed creating draft consultation: ${error?.message}`);
     await this.appendAuditLog({
@@ -656,7 +705,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
       action: "patient_consent_recorded",
       metadata: { patient_language: input.patientLanguage },
     });
-    return data as ConsultationRecord;
+    return normalizeHydratedConsultation(data as ConsultationRecord);
   }
 
   async findDraftByTokenHash(tokenHash: string): Promise<ConsultationDetail | null> {
@@ -931,7 +980,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
 
     const { data, error } = await query;
     if (error) throw new Error(`Failed listing consultations: ${error.message}`);
-    return (data ?? []) as ConsultationRecord[];
+    return ((data ?? []) as ConsultationRecord[]).map(normalizeHydratedConsultation);
   }
 
   async getConsultationDetailForDoctor(

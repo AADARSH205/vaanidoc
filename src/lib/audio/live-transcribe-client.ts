@@ -45,7 +45,8 @@ export async function startLiveTranscribeSession(opts: {
         httpOptions: { apiVersion: "v1alpha" },
       });
 
-      const langCode = opts.language === "mr" ? "mr-IN" : "hi-IN";
+      const langCode =
+        opts.language === "mr" ? "mr-IN" : opts.language === "hi" ? "hi-IN" : "en-IN";
       const connectPromise = ai.live.connect({
         model: tokenPayload.model || "gemini-3.5-transcribe-live",
         config: {

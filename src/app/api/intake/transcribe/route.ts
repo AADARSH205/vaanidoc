@@ -15,7 +15,7 @@ const TranscribeSchema = z.object({
     .string()
     .regex(/^audio\/(wav|x-wav|webm|ogg|mp4|mpeg)(;\s*codecs=[^;]+)?$/i, "Unsupported audio MIME type.")
     .default("audio/wav"),
-  patientLanguage: z.enum(["mr", "hi"]),
+  patientLanguage: z.enum(["mr", "hi", "en"]),
 });
 
 export async function POST(req: NextRequest) {

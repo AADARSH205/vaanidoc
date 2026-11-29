@@ -24,7 +24,7 @@ create table if not exists public.consultations (
   consultation_code text not null unique,
   clinic_id text not null references public.clinics(id),
   session_token_hash text not null,
-  patient_language text not null check (patient_language in ('mr', 'hi')),
+  patient_language text not null check (patient_language in ('mr', 'hi', 'en')),
   consent_given boolean not null default false check (consent_given = true),
   consent_timestamp timestamptz not null,
   status text not null default 'draft' check (status in ('draft', 'submitted', 'reviewed')),

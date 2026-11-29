@@ -116,7 +116,8 @@ export async function mintLiveTranscribeToken(
 
   const ai = getGeminiClient("v1alpha");
   const newSessionExpireTime = new Date(Date.now() + 2 * 60_000).toISOString();
-  const langCode = patientLanguage === "mr" ? "mr-IN" : "hi-IN";
+  const langCode =
+    patientLanguage === "mr" ? "mr-IN" : patientLanguage === "hi" ? "hi-IN" : "en-IN";
 
   const token = await ai.authTokens.create({
     config: {
@@ -158,12 +159,19 @@ export async function transcribeAudioFallback(
     const sample =
       language === "mr"
         ? "तीन दिवसांपासून ताप आणि घशात दुखत आहे."
-        : "मुझे तीन दिन से बुखार और गले में दर्द है।";
+        : language === "hi"
+          ? "मुझे तीन दिन से बुखार और गले में दर्द है।"
+          : "I have had fever and a sore throat for three days.";
     return { transcript: sample, uncertainSegments: [] };
   }
 
   const ai = getGeminiClient("v1beta");
-  const langName = language === "mr" ? "Marathi (Devanagari, allowing English medical/everyday words)" : "Hindi (Devanagari, allowing English medical/everyday words)";
+  const langName =
+    language === "mr"
+      ? "Marathi (Devanagari, allowing English medical/everyday words)"
+      : language === "hi"
+        ? "Hindi (Devanagari, allowing English medical/everyday words)"
+        : "English (clear Indian outpatient speech)";
   const response = await generateWithFallback(ai, FAST_MODEL_CHAIN, (model) => ({
     model,
     contents: [
@@ -290,13 +298,21 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
                 .join(" • ")
             : ""
         }`.trim()
-      : `मुख्य परेशानी: ${input.transcript.trim() || "दर्ज नहीं"}. ${
-          input.answers.length > 0
-            ? input.answers
-                .map((a) => `${QUESTION_BANK[a.questionId].topicLabel.hi}: ${a.answerText}`)
-                .join(" • ")
-            : ""
-        }`.trim();
+      : input.patientLanguage === "hi"
+        ? `मुख्य परेशानी: ${input.transcript.trim() || "दर्ज नहीं"}. ${
+            input.answers.length > 0
+              ? input.answers
+                  .map((a) => `${QUESTION_BANK[a.questionId].topicLabel.hi}: ${a.answerText}`)
+                  .join(" • ")
+              : ""
+          }`.trim()
+        : `Main concern: ${input.transcript.trim() || "Not reported"}. ${
+            input.answers.length > 0
+              ? input.answers
+                  .map((a) => `${QUESTION_BANK[a.questionId].topicLabel.en}: ${a.answerText}`)
+                  .join(" | ")
+              : ""
+          }`.trim();
 
   return sanitizeAnalysisResult(
     {
@@ -332,7 +348,7 @@ export async function analyzeIntakeTurn(input: AnalyzeTurnInput): Promise<Analyz
     "- Set emergency_red_flag=true ONLY for explicit acute emergency statements (chest pain/pressure, severe breathing trouble, heavy bleeding, fainting/unresponsive, sudden weakness/slurred speech).",
     `- structured_fields keys MUST use ONLY these exact IDs: [${APPROVED_QUESTION_IDS.join(", ")}].`,
     `- Pick next_question_id strictly from remaining approved IDs [${remainingIds.join(", ")}] or null if enough context (>= 5 follow-ups or all relevant fields answered).`,
-    `Patient language: ${input.patientLanguage === "mr" ? "Marathi" : "Hindi"}.`,
+    `Patient language: ${input.patientLanguage === "mr" ? "Marathi" : input.patientLanguage === "hi" ? "Hindi" : "English"}.`,
     `Initial/edited patient complaint: ${JSON.stringify(input.transcript)}`,
     `Answered follow-ups: ${JSON.stringify(input.answers)}`,
     "Return JSON matching the schema.",

@@ -39,15 +39,37 @@ async function seedDemoConsultations() {
     const consultationId = consultation.id;
     const isReviewed = consultation.status === "reviewed" && Boolean(doctorProfileId);
 
-    const { error: upsertErr } = await admin.from("consultations").upsert(
-      {
-        ...consultation,
-        status: isReviewed ? "reviewed" : consultation.status === "reviewed" ? "submitted" : consultation.status,
-        reviewed_at: isReviewed ? consultation.reviewed_at : null,
-        reviewed_by: reviewed_by_demo && doctorProfileId ? doctorProfileId : null,
-      },
-      { onConflict: "id" }
-    );
+    const payload = {
+      ...consultation,
+      status: isReviewed ? "reviewed" : consultation.status === "reviewed" ? "submitted" : consultation.status,
+      reviewed_at: isReviewed ? consultation.reviewed_at : null,
+      reviewed_by: reviewed_by_demo && doctorProfileId ? doctorProfileId : null,
+    };
+
+    let { error: upsertErr } = await admin
+      .from("consultations")
+      .upsert(payload, { onConflict: "id" });
+
+    if (
+      upsertErr &&
+      consultation.patient_language === "en" &&
+      upsertErr.code === "23514" &&
+      upsertErr.message.includes("consultations_patient_language_check")
+    ) {
+      const retry = await admin.from("consultations").upsert(
+        {
+          ...payload,
+          patient_language: "hi",
+          translated_summaries: {
+            ...(payload.translated_summaries ?? {}),
+            __patient_lang_override: "en",
+          },
+        },
+        { onConflict: "id" }
+      );
+      upsertErr = retry.error;
+    }
+
     if (upsertErr) {
       throw new Error(`Failed seeding consultation ${consultation.consultation_code}: ${upsertErr.message}`);
     }
@@ -107,7 +129,7 @@ async function seedDemoConsultations() {
     insertedOrUpdated += 1;
   }
 
-  console.log(`Seeded ${insertedOrUpdated} realistic demo consultations into clinic ${clinicId}.`);
+  console.log(`Seeded ${insertedOrUpdated} realistic demo consultations (with EN/HI/MR summaries) into clinic ${clinicId}.`);
 }
 
 seedDemoConsultations().catch((err) => {
