@@ -9,6 +9,8 @@ import { getPatientCopy } from "@/lib/i18n/patient";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { VoiceRecorderButton } from "@/components/intake/VoiceRecorderButton";
 import { EmergencyAlertBanner } from "@/components/intake/EmergencyAlertBanner";
+import { ReviewEditStep } from "@/components/intake/ReviewEditStep";
+import { ConfirmSubmitStep } from "@/components/intake/ConfirmSubmitStep";
 
 type FlowStep = "language" | "consent" | "voice" | "followup" | "review" | "confirm" | "submitted";
 
@@ -31,7 +33,6 @@ export function PatientIntakeFlow({
   const [loading, setLoading] = useState(!initialSubmittedCode);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmChecked, setConfirmChecked] = useState(false);
 
   const copy = getPatientCopy(language);
 
@@ -189,7 +190,6 @@ export function PatientIntakeFlow({
     setDetail(null);
     setNextQuestion(null);
     setConsentChecked(false);
-    setConfirmChecked(false);
     setSubmittedCode(null);
     setError(null);
     if (typeof window !== "undefined") {
@@ -198,30 +198,13 @@ export function PatientIntakeFlow({
     setStep("language");
   }
 
-  async function handleQuickConfirm() {
-    if (!detail || !confirmChecked) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      const idempotencyKey = `confirm-${detail.id}`;
-      const res = await fetch(`/api/consultations/${detail.id}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idempotencyKey }),
-      });
-      if (!res.ok) throw new Error("confirm_failed");
-      const receipt = (await res.json()) as { consultationCode: string };
-      setSubmittedCode(receipt.consultationCode);
-      setDetail(null);
-      if (typeof window !== "undefined") {
-        window.history.replaceState({}, "", `/intake?submitted=${receipt.consultationCode}`);
-      }
-      setStep("submitted");
-    } catch {
-      setError(copy.genericError);
-    } finally {
-      setSubmitting(false);
+  function handleConfirmedReceipt(code: string) {
+    setSubmittedCode(code);
+    setDetail(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState({}, "", `/intake?submitted=${code}`);
     }
+    setStep("submitted");
   }
 
   const stepIndex: Record<FlowStep, number> = {
@@ -441,47 +424,23 @@ export function PatientIntakeFlow({
         )}
 
         {step === "review" && detail && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
-            <h1 className="text-2xl font-bold text-slate-900">{copy.reviewTitle}</h1>
-            <p className="text-base text-[var(--text-muted)]">{copy.reviewSubtitle}</p>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-lg text-slate-900">
-              {detail.edited_transcript}
-            </div>
-            <button
-              type="button"
-              onClick={() => setStep("confirm")}
-              className="w-full min-h-[52px] rounded-xl bg-[var(--brand-primary)] px-6 py-3 text-lg font-semibold text-white cursor-pointer"
-            >
-              {copy.proceedConfirmButton}
-            </button>
-          </section>
+          <ReviewEditStep
+            detail={detail}
+            language={language}
+            copy={copy}
+            onUpdated={setDetail}
+            onProceedToConfirm={() => setStep("confirm")}
+          />
         )}
 
         {step === "confirm" && detail && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
-            <h1 className="text-2xl font-bold text-slate-900">{copy.confirmTitle}</h1>
-            <p className="text-base text-[var(--text-muted)]">{copy.confirmSubtitle}</p>
-            <div className="rounded-xl bg-teal-50/50 border border-teal-200 p-4 text-lg text-slate-900">
-              {detail.translated_summaries[language]?.narrative || detail.edited_transcript}
-            </div>
-            <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={confirmChecked}
-                onChange={(e) => setConfirmChecked(e.target.checked)}
-                className="mt-1 h-6 w-6 accent-[var(--brand-primary)]"
-              />
-              <span className="text-base font-medium text-slate-900">{copy.confirmCheckbox}</span>
-            </label>
-            <button
-              type="button"
-              disabled={!confirmChecked || submitting}
-              onClick={handleQuickConfirm}
-              className="w-full min-h-[52px] rounded-xl bg-[var(--brand-primary)] px-6 py-3 text-lg font-semibold text-white disabled:opacity-40 cursor-pointer"
-            >
-              {copy.confirmSubmitButton}
-            </button>
-          </section>
+          <ConfirmSubmitStep
+            detail={detail}
+            language={language}
+            copy={copy}
+            onBackToEdit={() => setStep("review")}
+            onConfirmed={handleConfirmedReceipt}
+          />
         )}
 
         {step === "submitted" && (
