@@ -1,0 +1,32 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { requireAuthenticatedDoctor } from "@/lib/auth/doctor-session";
+import { getIntakeRepository } from "@/lib/db/repository";
+import { getRuntimeMode } from "@/lib/env";
+import { handleRouteError } from "@/lib/http/route-errors";
+
+export async function GET(req: NextRequest) {
+  try {
+    const doctor = await requireAuthenticatedDoctor(req);
+    const { searchParams } = new URL(req.url);
+    const rawStatus = searchParams.get("status");
+    const status =
+      rawStatus === "submitted" || rawStatus === "reviewed" || rawStatus === "all"
+        ? rawStatus
+        : "all";
+    const query = searchParams.get("q") ?? undefined;
+
+    const repo = getIntakeRepository();
+    const consultations = await repo.listConsultationsForDoctor(doctor.clinic_id, {
+      status,
+      query,
+    });
+
+    return NextResponse.json({
+      doctor,
+      consultations,
+      isDemoMode: getRuntimeMode().isDemoMode,
+    });
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}

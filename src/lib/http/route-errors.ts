@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { getPatientSessionFromRequest, hashSessionToken } from "@/lib/auth/patient-session";
+import { DoctorUnauthorizedError } from "@/lib/auth/doctor-session";
 import {
   ConsentRequiredError,
   ConsultationLockedError,
@@ -24,7 +25,7 @@ export function handleRouteError(err: unknown): NextResponse {
   if (err instanceof ConsentRequiredError) {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
-  if (err instanceof SessionUnauthorizedError) {
+  if (err instanceof SessionUnauthorizedError || err instanceof DoctorUnauthorizedError) {
     return NextResponse.json({ error: err.message }, { status: 401 });
   }
   if (err instanceof NotFoundError) {
