@@ -28,7 +28,7 @@ const SCENARIOS: DemoScenario[] = [
     id: "fever",
     code: "VD-DEMO01",
     tabLabel: "Fever & throat",
-    patientLangLabel: "Marathi synthetic example",
+    patientLangLabel: "Marathi",
     spokenOriginal: "तीन दिवसांपासून ताप आणि गशात दुखत आहे.",
     correctedText: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
     wasEdited: true,
@@ -63,7 +63,7 @@ const SCENARIOS: DemoScenario[] = [
     id: "cough",
     code: "VD-HN2074",
     tabLabel: "Evening cough",
-    patientLangLabel: "Hindi synthetic example",
+    patientLangLabel: "Hindi",
     spokenOriginal: "दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार आ रहा है।",
     correctedText: "दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार आ रहा है।",
     wasEdited: false,
@@ -98,7 +98,7 @@ const SCENARIOS: DemoScenario[] = [
     id: "urgent",
     code: "VD-UR9150",
     tabLabel: "Chest heaviness",
-    patientLangLabel: "Hindi synthetic alert",
+    patientLangLabel: "Hindi · Urgent flag",
     spokenOriginal: "सुबह से सीने में भारीपन और थोड़ा चक्कर जैसा लग रहा है।",
     correctedText: "सुबह से सीने में भारीपन और थोड़ा चक्कर जैसा लग रहा है।",
     wasEdited: false,
@@ -344,7 +344,7 @@ export function InteractiveIntakePreview() {
         )}
 
         <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs">
-          <span className="text-[var(--text-muted)]">Fictional synthetic walkthrough data</span>
+          <span className="text-[var(--text-muted)]">Sample walkthrough (fictional patient data)</span>
           <Link
             href="/intake"
             className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:underline"
