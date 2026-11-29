@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Mic, Pencil, Save } from "lucide-react";
 import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import type { PatientCopy } from "@/lib/i18n/patient";
+import { fetchWithTimeout, RequestTimeoutError } from "@/lib/http/fetch-with-timeout";
 import { VoiceRecorderButton } from "@/components/intake/VoiceRecorderButton";
 
 interface ReviewEditStepProps {
@@ -44,9 +45,10 @@ export function ReviewEditStep({
     setSavedFeedback(null);
 
     try {
-      const res = await fetch("/api/intake/edit", {
+      const res = await fetchWithTimeout("/api/intake/edit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
         body: JSON.stringify({
           consultationId: detail.id,
           targetType,
@@ -64,8 +66,9 @@ export function ReviewEditStep({
       setAnswerDrafts(refreshed);
       setVoiceTarget(null);
       setSavedFeedback(copy.editSavedNote);
-    } catch {
-      setError(copy.genericError);
+    } catch (err) {
+      setError(err instanceof RequestTimeoutError ? copy.networkTimeoutError : copy.genericError);
+      throw err;
     } finally {
       setSavingTarget(null);
     }
@@ -78,6 +81,9 @@ export function ReviewEditStep({
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.reviewTitle}</h1>
         <p className="text-base text-[var(--text-secondary)]">{copy.reviewSubtitle}</p>
+        {detail.original_transcript && (
+          <p className="text-xs text-[var(--text-muted)]">{copy.originalPreservedBadge}</p>
+        )}
       </div>
 
       {savedFeedback && (
@@ -138,7 +144,7 @@ export function ReviewEditStep({
               !transcriptDirty ||
               !transcriptDraft.trim()
             }
-            onClick={() => saveCorrection("transcript", "main_transcript", transcriptDraft, "text")}
+            onClick={() => void saveCorrection("transcript", "main_transcript", transcriptDraft, "text")}
             className="min-h-[44px] rounded-[10px] bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-35 flex items-center gap-2 cursor-pointer transition-opacity"
           >
             <Save className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
@@ -198,7 +204,7 @@ export function ReviewEditStep({
                     type="button"
                     disabled={savingTarget === ans.question_id || !changed || !draftVal.trim()}
                     onClick={() =>
-                      saveCorrection("answer", ans.question_id, draftVal, "text")
+                      void saveCorrection("answer", ans.question_id, draftVal, "text")
                     }
                     className="min-h-[40px] rounded-[10px] bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-35 flex items-center gap-1.5 cursor-pointer transition-opacity"
                   >

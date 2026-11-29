@@ -58,6 +58,8 @@ const DIAGNOSTIC_OR_PRESCRIPTIVE_PATTERNS = [
   /\b(diagnosed with|diagnosis is|likely has|probable diagnosis|suffering from)\b/i,
   /\b(prescribe|prescription|take \d+\s?mg|start antibiotics|take paracetamol|take ibuprofen|medication recommended)\b/i,
   /\b(urgent triage level|triage category|emergency priority score)\b/i,
+  /(निदान[:\s]|तुम्हाला .* (आजार|संसर्ग|न्यूमोनिया|डेंग्यू) झाला|अँटिबायोटिक सुरू|गोळी घ्या|औषध घ्या)/i,
+  /(आपको .* (रोग|संक्रमण|निमोनिया|डेंगू) हुआ|दवाई लें|दवा शुरू करें|एंटीबायोटिक लें)/i,
 ];
 
 export function containsDiagnosticOrPrescriptiveLeak(text: string): boolean {

@@ -33,10 +33,28 @@ export function computeRmsEnergy(samples: Int16Array | Float32Array): number {
   return Math.sqrt(sumSq / samples.length);
 }
 
+/** Computes mean-subtracted AC RMS to reject silent buffers and flat electrical DC hum. */
+export function computeAcRmsEnergy(samples: Int16Array | Float32Array): number {
+  if (samples.length === 0) return 0;
+  const isInt16 = samples instanceof Int16Array;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) {
+    sum += isInt16 ? samples[i] / 32768 : samples[i];
+  }
+  const mean = sum / samples.length;
+  let sumSq = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const diff = (isInt16 ? samples[i] / 32768 : samples[i]) - mean;
+    sumSq += diff * diff;
+  }
+  return Math.sqrt(sumSq / samples.length);
+}
+
 export function isUtteranceTooQuietOrShort(pcm: Int16Array, sampleRate = 16000): boolean {
   const minSamples = Math.floor(sampleRate * 0.5);
   if (pcm.length < minSamples) return true;
-  return computeRmsEnergy(pcm) < 0.008;
+  if (computeRmsEnergy(pcm) < 0.008) return true;
+  return computeAcRmsEnergy(pcm) < 0.006;
 }
 
 export function encodeWavFromInt16(pcm: Int16Array, sampleRate = 16000): Uint8Array {
@@ -87,6 +105,14 @@ export class BrowserPcmRecorder {
   private chunks: Int16Array[] = [];
 
   async start(onPcmChunk?: (chunk: Int16Array) => void): Promise<void> {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      throw new DOMException("Microphone capture is unavailable in this browser.", "NotSupportedError");
+    }
+
     this.chunks = [];
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {

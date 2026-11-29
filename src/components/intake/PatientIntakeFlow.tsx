@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mic, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import type { FormattedNextQuestion } from "@/lib/ai/intake-coordinator";
 import { getPatientCopy } from "@/lib/i18n/patient";
+import { fetchWithTimeout, RequestTimeoutError } from "@/lib/http/fetch-with-timeout";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
 import { VoiceRecorderButton } from "@/components/intake/VoiceRecorderButton";
@@ -13,7 +14,15 @@ import { EmergencyAlertBanner } from "@/components/intake/EmergencyAlertBanner";
 import { ReviewEditStep } from "@/components/intake/ReviewEditStep";
 import { ConfirmSubmitStep } from "@/components/intake/ConfirmSubmitStep";
 
-type FlowStep = "language" | "consent" | "voice" | "followup" | "review" | "confirm" | "submitted";
+type FlowStep =
+  | "language"
+  | "consent"
+  | "voice"
+  | "transcript_review"
+  | "followup"
+  | "review"
+  | "confirm"
+  | "submitted";
 
 interface PatientIntakeFlowProps {
   initialSubmittedCode?: string | null;
@@ -29,6 +38,8 @@ export function PatientIntakeFlow({
   const [consentChecked, setConsentChecked] = useState(false);
   const [detail, setDetail] = useState<ConsultationDetail | null>(null);
   const [nextQuestion, setNextQuestion] = useState<FormattedNextQuestion | null>(null);
+  const [transcriptDraft, setTranscriptDraft] = useState("");
+  const [showRerecordMic, setShowRerecordMic] = useState(false);
   const [submittedCode, setSubmittedCode] = useState<string | null>(initialSubmittedCode);
   const [isDemoMode, setIsDemoMode] = useState(initialDemoMode);
   const [loading, setLoading] = useState(!initialSubmittedCode);
@@ -42,7 +53,7 @@ export function PatientIntakeFlow({
     let active = true;
     (async () => {
       try {
-        const res = await fetch("/api/consultations/current");
+        const res = await fetchWithTimeout("/api/consultations/current", { timeoutMs: 10_000 });
         if (!res.ok) return;
         const data = (await res.json()) as {
           activeDraft: ConsultationDetail | null;
@@ -54,15 +65,20 @@ export function PatientIntakeFlow({
         if (data.activeDraft) {
           setDetail(data.activeDraft);
           setLanguage(data.activeDraft.patient_language);
+          setTranscriptDraft(data.activeDraft.edited_transcript || "");
           setNextQuestion(data.nextQuestion ?? null);
           if (!data.activeDraft.edited_transcript) {
             setStep("voice");
+          } else if (data.activeDraft.answers.length === 0) {
+            setStep("transcript_review");
           } else if (data.nextQuestion) {
             setStep("followup");
           } else {
             setStep("review");
           }
         }
+      } catch {
+        // Hydrate gracefully to language choice if initial session check times out
       } finally {
         if (active) setLoading(false);
       }
@@ -72,14 +88,20 @@ export function PatientIntakeFlow({
     };
   }, [initialSubmittedCode]);
 
+  function mapErrorMessage(err: unknown): string {
+    if (err instanceof RequestTimeoutError) return copy.networkTimeoutError;
+    return copy.genericError;
+  }
+
   async function handleConsentSubmit() {
     if (!consentChecked) return;
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/consultations/start", {
+      const res = await fetchWithTimeout("/api/consultations/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 15_000,
         body: JSON.stringify({ patientLanguage: language, consentGiven: true }),
       });
       if (!res.ok) throw new Error("consent_failed");
@@ -92,7 +114,6 @@ export function PatientIntakeFlow({
         id: created.consultationId,
         consultation_code: created.consultationCode,
         clinic_id: "default-clinic",
-        session_token_hash: "",
         patient_language: language,
         consent_given: true,
         consent_timestamp: created.consentTimestamp,
@@ -105,7 +126,6 @@ export function PatientIntakeFlow({
         structured_summary: {} as ConsultationDetail["structured_summary"],
         patient_summary: null,
         translated_summaries: {},
-        idempotency_key: null,
         patient_confirmed: false,
         patient_confirmed_at: null,
         reviewed_at: null,
@@ -117,8 +137,8 @@ export function PatientIntakeFlow({
         doctor_notes: [],
       });
       setStep("voice");
-    } catch {
-      setError(copy.genericError);
+    } catch (err) {
+      setError(mapErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -129,9 +149,10 @@ export function PatientIntakeFlow({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/intake/analyze", {
+      const res = await fetchWithTimeout("/api/intake/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
         body: JSON.stringify({ consultationId: detail.id, transcript }),
       });
       if (!res.ok) throw new Error("analyze_failed");
@@ -140,13 +161,62 @@ export function PatientIntakeFlow({
         nextQuestion: FormattedNextQuestion | null;
       };
       setDetail(data.detail);
+      setTranscriptDraft(data.detail.edited_transcript);
       setNextQuestion(data.nextQuestion);
-      setStep(data.nextQuestion ? "followup" : "review");
-    } catch {
-      setError(copy.genericError);
+      setShowRerecordMic(false);
+      setStep("transcript_review");
+    } catch (err) {
+      setError(mapErrorMessage(err));
+      throw err;
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleTranscriptReviewCorrection(newText: string, editSource: "text" | "voice") {
+    if (!detail || !newText.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetchWithTimeout("/api/intake/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
+        body: JSON.stringify({
+          consultationId: detail.id,
+          targetType: "transcript",
+          targetKey: "main_transcript",
+          newText: newText.trim(),
+          editSource,
+        }),
+      });
+      if (!res.ok) throw new Error("edit_failed");
+      const data = (await res.json()) as {
+        detail: ConsultationDetail;
+        nextQuestion: FormattedNextQuestion | null;
+      };
+      setDetail(data.detail);
+      setTranscriptDraft(data.detail.edited_transcript);
+      setNextQuestion(data.nextQuestion);
+      setShowRerecordMic(false);
+    } catch (err) {
+      setError(mapErrorMessage(err));
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleContinueAfterTranscriptReview() {
+    if (!detail) return;
+    if (transcriptDraft.trim() && transcriptDraft.trim() !== detail.edited_transcript.trim()) {
+      try {
+        await handleTranscriptReviewCorrection(transcriptDraft, "text");
+      } catch {
+        return;
+      }
+    }
+    setStep(nextQuestion ? "followup" : "review");
   }
 
   async function handleFollowupAnswer(
@@ -157,9 +227,10 @@ export function PatientIntakeFlow({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/intake/analyze", {
+      const res = await fetchWithTimeout("/api/intake/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
         body: JSON.stringify({
           consultationId: detail.id,
           answer: {
@@ -177,8 +248,9 @@ export function PatientIntakeFlow({
       setDetail(data.detail);
       setNextQuestion(data.nextQuestion);
       if (!data.nextQuestion) setStep("review");
-    } catch {
-      setError(copy.genericError);
+    } catch (err) {
+      setError(mapErrorMessage(err));
+      throw err;
     } finally {
       setSubmitting(false);
     }
@@ -186,12 +258,14 @@ export function PatientIntakeFlow({
 
   async function handleResetSession() {
     try {
-      await fetch("/api/consultations/reset", { method: "POST" });
+      await fetchWithTimeout("/api/consultations/reset", { method: "POST", timeoutMs: 8000 });
     } catch {
       // Kiosk reset must clear local patient state even if network fails
     } finally {
       setDetail(null);
       setNextQuestion(null);
+      setTranscriptDraft("");
+      setShowRerecordMic(false);
       setConsentChecked(false);
       setSubmittedCode(null);
       setError(null);
@@ -215,10 +289,11 @@ export function PatientIntakeFlow({
     language: 0,
     consent: 1,
     voice: 2,
-    followup: 3,
-    review: 4,
-    confirm: 5,
-    submitted: 5,
+    transcript_review: 3,
+    followup: 4,
+    review: 5,
+    confirm: 6,
+    submitted: 6,
   };
 
   if (loading) {
@@ -249,8 +324,11 @@ export function PatientIntakeFlow({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 sm:px-6 py-6 sm:py-10 space-y-6">
-        <nav aria-label="Intake progress" className="grid grid-cols-6 gap-2">
+      <main
+        lang={step === "language" ? "en" : language}
+        className="mx-auto w-full max-w-2xl flex-1 px-4 sm:px-6 py-6 sm:py-10 space-y-6"
+      >
+        <nav aria-label="Intake steps" className="grid grid-cols-7 gap-1 sm:gap-2">
           {copy.stepLabels.map((label, idx) => {
             const current = stepIndex[step];
             const active = idx === current;
@@ -267,7 +345,7 @@ export function PatientIntakeFlow({
                   }`}
                 />
                 <span
-                  className={`block text-xs ${
+                  className={`block text-[11px] sm:text-xs truncate ${
                     active
                       ? "text-[var(--brand-primary)] font-semibold"
                       : completed
@@ -306,12 +384,13 @@ export function PatientIntakeFlow({
                 तुमची भाषा निवडा / अपनी भाषा चुनें
               </h1>
               <p className="text-base text-[var(--text-secondary)]">
-                Choose Marathi or Hindi to speak naturally about your health concern.
+                तुमचा त्रास सांगण्यासाठी मराठी निवडा · अपनी परेशानी बताने के लिए हिंदी चुनें
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 type="button"
+                lang="mr"
                 onClick={() => {
                   setLanguage("mr");
                   setStep("consent");
@@ -322,11 +401,12 @@ export function PatientIntakeFlow({
                   मराठी
                 </span>
                 <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
-                  Marathi मध्ये पुढे जा
+                  मराठीत पुढे जा
                 </span>
               </button>
               <button
                 type="button"
+                lang="hi"
                 onClick={() => {
                   setLanguage("hi");
                   setStep("consent");
@@ -337,7 +417,7 @@ export function PatientIntakeFlow({
                   हिन्दी
                 </span>
                 <span className="text-sm font-medium text-[var(--text-secondary)] mt-1 block">
-                  Hindi में आगे बढ़ें
+                  हिन्दी में आगे बढ़ें
                 </span>
               </button>
             </div>
@@ -353,6 +433,9 @@ export function PatientIntakeFlow({
               <ShieldCheck className="h-6 w-6 text-[var(--brand-primary)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{copy.consentTitle}</h1>
             </div>
+            <p className="rounded-xl border border-[var(--brand-tint-border)] bg-[var(--brand-tint)]/50 px-4 py-3 text-sm text-[var(--brand-accent-ink)]">
+              {copy.consentSeparateNote}
+            </p>
             <ul className="space-y-3 text-base text-[var(--text-secondary)] list-disc pl-5 leading-relaxed">
               {copy.consentPoints.map((pt) => (
                 <li key={pt}>{pt}</li>
@@ -393,6 +476,96 @@ export function PatientIntakeFlow({
               showSampleChips
               onTranscriptReady={handleInitialTranscript}
             />
+          </section>
+        )}
+
+        {step === "transcript_review" && detail && (
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5 animate-enter">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-semibold text-[var(--text-primary)]">
+                {copy.transcriptReviewTitle}
+              </h1>
+              <p className="text-base text-[var(--text-secondary)]">
+                {copy.transcriptReviewSubtitle}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="initial-transcript-review"
+                  className="text-sm font-medium text-[var(--text-primary)]"
+                >
+                  {copy.transcriptReviewFieldLabel}
+                </label>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setShowRerecordMic((v) => !v)}
+                  className="min-h-[36px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Mic className="h-3.5 w-3.5 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
+                  {copy.transcriptReviewRerecord}
+                </button>
+              </div>
+
+              <textarea
+                id="initial-transcript-review"
+                rows={3}
+                value={transcriptDraft}
+                onChange={(e) => setTranscriptDraft(e.target.value)}
+                className="w-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-3 text-base sm:text-lg text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint)]"
+              />
+
+              {transcriptDraft.trim() !== detail.edited_transcript.trim() && transcriptDraft.trim() && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleTranscriptReviewCorrection(transcriptDraft, "text")}
+                    className="min-h-[40px] rounded-[10px] bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Save className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                    {copy.saveEditButton}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {showRerecordMic && (
+              <VoiceRecorderButton
+                language={language}
+                copy={copy}
+                disabled={submitting}
+                onTranscriptReady={(spoken) => handleTranscriptReviewCorrection(spoken, "voice")}
+              />
+            )}
+
+            {detail.english_translation && (
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1">
+                <span className="text-xs font-medium text-[var(--text-muted)] block">
+                  {copy.transcriptReviewTranslationLabel}
+                </span>
+                <p className="text-sm text-[var(--text-secondary)]">{detail.english_translation}</p>
+              </div>
+            )}
+
+            {detail.uncertain_segments.length > 0 && (
+              <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] p-3.5 text-sm text-[var(--status-uncertain-ink)] flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>{detail.uncertain_segments[0]?.reason}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={submitting || !transcriptDraft.trim()}
+              onClick={handleContinueAfterTranscriptReview}
+              className="w-full min-h-[48px] rounded-[10px] bg-[var(--brand-primary)] px-6 py-3 text-base font-medium text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-40 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <span>{copy.transcriptReviewContinue}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </section>
         )}
 
@@ -453,7 +626,10 @@ export function PatientIntakeFlow({
             detail={detail}
             language={language}
             copy={copy}
-            onUpdated={setDetail}
+            onUpdated={(updated) => {
+              setDetail(updated);
+              setTranscriptDraft(updated.edited_transcript);
+            }}
             onProceedToConfirm={() => setStep("confirm")}
           />
         )}

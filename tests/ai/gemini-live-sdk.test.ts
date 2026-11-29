@@ -73,6 +73,11 @@ describe("Gemini Live token constraints, TTS PCM wrapping & localized patient su
         httpOptions: { apiVersion: "v1beta" },
       })
     );
+    expect(generateContentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contents: "ताप आहे",
+      })
+    );
     expect(mimeType).toBe("audio/wav");
     expect(wavBuffer.byteLength).toBe(44 + rawPcm.byteLength);
     expect(String.fromCharCode(...wavBuffer.slice(0, 4))).toBe("RIFF");

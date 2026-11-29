@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, Loader2, Volume2 } from "lucide-react";
 import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import type { PatientCopy } from "@/lib/i18n/patient";
+import { fetchWithTimeout, RequestTimeoutError } from "@/lib/http/fetch-with-timeout";
 
 interface ConfirmSubmitStepProps {
   detail: ConsultationDetail;
@@ -33,9 +34,10 @@ export function ConfirmSubmitStep({
     setLoadingTts(true);
     setTtsFailed(false);
     try {
-      const res = await fetch("/api/intake/tts", {
+      const res = await fetchWithTimeout("/api/intake/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 25_000,
         body: JSON.stringify({ consultationId: detail.id }),
       });
       if (!res.ok) throw new Error("tts_failed");
@@ -56,16 +58,20 @@ export function ConfirmSubmitStep({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/consultations/${detail.id}/confirm`, {
+      const res = await fetchWithTimeout(`/api/consultations/${detail.id}/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 15_000,
         body: JSON.stringify({ idempotencyKey }),
       });
       if (!res.ok) throw new Error("confirm_failed");
-      const receipt = (await res.json()) as { consultationCode: string };
+      const receipt = (await res.json()) as { consultationCode?: string };
+      if (!receipt.consultationCode) {
+        throw new Error("missing_receipt");
+      }
       onConfirmed(receipt.consultationCode);
-    } catch {
-      setError(copy.genericError);
+    } catch (err) {
+      setError(err instanceof RequestTimeoutError ? copy.networkTimeoutError : copy.genericError);
     } finally {
       setSubmitting(false);
     }
@@ -113,7 +119,7 @@ export function ConfirmSubmitStep({
                 <div key={id} className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3">
                   <dt className="text-xs font-medium text-[var(--text-muted)]">{field.label}</dt>
                   <dd className="text-sm sm:text-base font-medium text-[var(--text-primary)] mt-0.5">
-                    {field.value ?? "—"}
+                    {field.value ?? copy.notReportedShort}
                   </dd>
                 </div>
               );
@@ -137,6 +143,10 @@ export function ConfirmSubmitStep({
           </ul>
         </div>
       )}
+
+      <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-xs sm:text-sm text-[var(--text-secondary)]">
+        {copy.confirmFinalNotice}
+      </p>
 
       {error && (
         <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">

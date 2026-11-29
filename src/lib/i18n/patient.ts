@@ -11,20 +11,26 @@ export interface PatientCopy {
   nonDiagnosticNotice: string;
   demoModeBanner: string;
   newPatientReset: string;
-  stepLabels: [string, string, string, string, string, string];
+  stepLabels: [string, string, string, string, string, string, string];
   chooseLanguageTitle: string;
   chooseLanguageSubtitle: string;
   consentTitle: string;
+  consentSeparateNote: string;
   consentPoints: string[];
   consentCheckbox: string;
   consentButton: string;
   voiceTitle: string;
   voiceSubtitle: string;
+  micRequesting: string;
   micReady: string;
   micListening: string;
   micProcessing: string;
+  micSuccessCaptured: string;
   micPermissionDenied: string;
+  micHardwareNotFound: string;
   micTooShort: string;
+  transcriptionFailed: string;
+  networkTimeoutError: string;
   startRecording: string;
   stopRecording: string;
   cancelRecording: string;
@@ -34,6 +40,12 @@ export interface PatientCopy {
   submitTextButton: string;
   sampleChipsLabel: string;
   samplePhrases: SamplePhrase[];
+  transcriptReviewTitle: string;
+  transcriptReviewSubtitle: string;
+  transcriptReviewFieldLabel: string;
+  transcriptReviewTranslationLabel: string;
+  transcriptReviewContinue: string;
+  transcriptReviewRerecord: string;
   followupTitle: string;
   followupSubtitle: string;
   answerVoiceHint: string;
@@ -47,6 +59,7 @@ export interface PatientCopy {
   reviewTitle: string;
   reviewSubtitle: string;
   originalStoryLabel: string;
+  originalPreservedBadge: string;
   answersSectionLabel: string;
   saveEditButton: string;
   voiceReRecordButton: string;
@@ -54,6 +67,7 @@ export interface PatientCopy {
   proceedConfirmButton: string;
   confirmTitle: string;
   confirmSubtitle: string;
+  confirmFinalNotice: string;
   listenSummaryButton: string;
   listeningLoading: string;
   ttsUnavailableNote: string;
@@ -65,6 +79,7 @@ export interface PatientCopy {
   submittedSubtitle: string;
   consultationIdLabel: string;
   doneNewPatientButton: string;
+  notReportedShort: string;
   genericError: string;
 }
 
@@ -75,50 +90,68 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     nonDiagnosticNotice:
       "ही सुविधा फक्त डॉक्टर भेटीपूर्वी तक्रार नोंदवण्यासाठी आहे. येथून कोणतेही निदान किंवा औषध सुचवले जात नाही.",
     demoModeBanner:
-      "प्रिव्ह्यू मोड: नमुना माहिती तात्पुरती जतन होत आहे (रुग्णालयाच्या मुख्य डेटाबेसमध्ये नाही)",
+      "प्रिव्ह्यू मोड: नमुना माहिती काल्पनिक असून फक्त तात्पुरत्या मेमरीमध्ये आहे (रुग्णालयाच्या डेटाबेसमध्ये जतन नाही).",
     newPatientReset: "नवीन रुग्ण",
-    stepLabels: ["भाषा", "संमती", "आवाज", "प्रश्न", "तपासा", "खात्री"],
+    stepLabels: ["भाषा", "संमती", "बोलणे", "मजकूर", "प्रश्न", "दुरुस्ती", "पाठवा"],
     chooseLanguageTitle: "तुमची भाषा निवडा",
     chooseLanguageSubtitle: "तुमचा त्रास सांगण्यासाठी मराठी किंवा हिंदी निवडा.",
-    consentTitle: "माहिती आणि संमती",
+    consentTitle: "माहिती आणि सुरुवातीची संमती",
+    consentSeparateNote:
+      "ही संमती फक्त तुमचे शब्द लिहून घेण्यासाठी आहे. डॉक्टरकडे पाठवण्यापूर्वी तुम्ही संपूर्ण सारांश पाहून वेगळी अंतिम खात्री कराल.",
     consentPoints: [
       "तुम्ही सांगितलेली लक्षणे, उत्तरे आणि केलेले बदल येथे नोंदवले जातील.",
       "तुमचे मूळ शब्द तसेच ठेवून डॉक्टरांसाठी त्यांच्या भाषेत सारांश तयार होईल.",
-      "तुमचा आवाज जतन केला जात नाही; फक्त लिहिलेला मजकूर जतन होतो.",
-      "फक्त तपासणी करणारे अधिकृत डॉक्टरच ही माहिती पाहू शकतील.",
+      "तुमचा कच्चा आवाज (ऑडिओ) सेव्ह केला जात नाही; फक्त लिहिलेला मजकूर जतन होतो.",
+      "फक्त या क्लिनिकमधील अधिकृत डॉक्टरच ही माहिती पाहू शकतील.",
     ],
-    consentCheckbox: "माझी ही माहिती डॉक्टरांना दाखवण्यासाठी नोंदवण्यास माझी संमती आहे.",
+    consentCheckbox: "माझी माहिती नोंदवण्यास आणि सारांश तयार करण्यास माझी संमती आहे.",
     consentButton: "पुढे जा",
     voiceTitle: "तुमचा त्रास सांगा",
-    voiceSubtitle: "माइक बटण दाबून आरामात बोला. बोलून झाल्यावर थांबवा.",
+    voiceSubtitle: "माइक बटण दाबून आरामात बोला किंवा खाली टाइप करा.",
+    micRequesting: "माइक परवानगी तपासत आहे...",
     micReady: "बोलण्यासाठी तयार",
     micListening: "ऐकत आहे, तुमची तक्रार सांगा",
-    micProcessing: "मजकूर तयार होत आहे...",
+    micProcessing: "आवाजाचे मजकुरात रूपांतर होत आहे...",
+    micSuccessCaptured: "तुमचे बोलणे नोंदवले गेले.",
     micPermissionDenied:
-      "माइक वापरण्याची परवानगी मिळाली नाही. परवानगी द्या किंवा खाली टाइप करून पाठवा.",
-    micTooShort: "आवाज खूप छोटा किंवा अस्पष्ट होता. पुन्हा बोला किंवा खाली टाइप करा.",
+      "माइक वापरण्याची परवानगी नाकारली आहे. ब्राउझरमध्ये परवानगी द्या किंवा खाली टाइप करा.",
+    micHardwareNotFound:
+      "या उपकरणावर माइक सापडला नाही. कृपया खाली टाइप करून माहिती द्या.",
+    micTooShort:
+      "आवाज खूप छोटा, शांत किंवा फक्त पार्श्वभूमीचा गोंगाट होता. कृपया पुन्हा स्पष्ट बोला किंवा खाली टाइप करा.",
+    transcriptionFailed:
+      "आवाज मजकुरात रूपांतरित करता आला नाही. कृपया पुन्हा प्रयत्न करा किंवा खाली टाइप करा.",
+    networkTimeoutError:
+      "नेटवर्कला जास्त वेळ लागला. कृपया पुन्हा प्रयत्न करा; तुमचा मजकूर सुरक्षित आहे.",
     startRecording: "बोलायला सुरुवात करा",
     stopRecording: "थांबवा आणि पुढे जा",
     cancelRecording: "रद्द करा",
     retryRecording: "पुन्हा प्रयत्न करा",
     typeInsteadLabel: "किंवा येथे टाइप करा",
     typeInsteadPlaceholder: "उदा. मला तीन दिवसांपासून ताप आणि घशात दुखत आहे",
-    submitTextButton: "पुढे पाठवा",
-    sampleChipsLabel: "नमुना वाक्य वापरून पहा",
+    submitTextButton: "हा मजकूर वापरा",
+    sampleChipsLabel: "चाचणीसाठी काल्पनिक नमुना वाक्ये (खऱ्या रुग्णाचा डेटा नाही)",
     samplePhrases: [
       {
-        label: "ताप आणि घसा दुखणे",
+        label: "काल्पनिक: ताप आणि घसा दुखणे",
         text: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
       },
       {
-        label: "थोडं अस्वस्थ (अस्पष्ट)",
+        label: "काल्पनिक: अस्पष्ट तक्रार",
         text: "थोडं अस्वस्थ",
       },
       {
-        label: "छातीत दुखणे (तातडीची सूचना)",
+        label: "काल्पनिक: छातीत दुखणे (तातडीची सूचना)",
         text: "सकाळपासून छातीत खूप दुखत आहे आणि दम लागत आहे.",
       },
     ],
+    transcriptReviewTitle: "तुमचे बोललेले शब्द तपासा",
+    transcriptReviewSubtitle:
+      "ऐकण्यात काही चूक झाली असल्यास येथे दुरुस्त करा किंवा पुन्हा रेकॉर्ड करा. मूळ नोंद सुरक्षित ठेवली जाईल.",
+    transcriptReviewFieldLabel: "नोंदवलेली तक्रार (मराठी)",
+    transcriptReviewTranslationLabel: "डॉक्टरांसाठी इंग्रजी अर्थ",
+    transcriptReviewContinue: "बरोबर आहे, प्रश्नांकडे जा",
+    transcriptReviewRerecord: "पुन्हा बोला",
     followupTitle: "एक छोटा प्रश्न",
     followupSubtitle: "डॉक्टरांना पूर्ण माहिती मिळावी म्हणून एक एक प्रश्न विचारला जात आहे.",
     answerVoiceHint: "बोलून किंवा टाइप करून उत्तर द्या",
@@ -130,81 +163,103 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
       "तुम्ही सांगितलेली लक्षणे तातडीच्या तपासणीची असू शकतात. कृपया लगेच रुग्णालयातील कर्मचाऱ्यांशी बोला किंवा 108 / 112 वर संपर्क साधा.",
     emergencyExpressFinish: "लगेच तपासा आणि पाठवा",
     emergencyStopHelp: "थांबा आणि मदत घ्या",
-    reviewTitle: "तुमची माहिती तपासा आणि दुरुस्त करा",
+    reviewTitle: "संपूर्ण माहिती तपासा आणि दुरुस्त करा",
     reviewSubtitle:
-      "डॉक्टरांकडे पाठवण्यापूर्वी तुमचे शब्द बरोबर आहेत का ते पाहून घ्या.",
+      "डॉक्टरांकडे पाठवण्यापूर्वी तुमची तक्रार व सर्व उत्तरे बरोबर आहेत का ते पहा.",
     originalStoryLabel: "तुमची मुख्य तक्रार",
+    originalPreservedBadge: "तुमच्या पहिल्या नोंदीतील मूळ शब्द सुरक्षित आहेत",
     answersSectionLabel: "प्रश्नांची उत्तरे",
     saveEditButton: "बदल जतन करा",
     voiceReRecordButton: "पुन्हा बोला",
-    editSavedNote: "बदल जतन केले आणि सारांश अद्ययावत झाला.",
+    editSavedNote: "बदल जतन केले आणि इतिहास नोंदवला गेला.",
     proceedConfirmButton: "अंतिम सारांश पहा",
-    confirmTitle: "अंतिम खात्री",
+    confirmTitle: "अंतिम खात्री आणि पाठवणे",
     confirmSubtitle:
-      "हा सारांश तुमच्या शब्दांवरून तयार केला आहे. वाचून बरोबर वाटल्यास पाठवा.",
+      "हा सारांश तुम्ही तपासलेल्या शब्दांवर आधारित आहे. खालील खात्री केल्यावरच माहिती डॉक्टरकडे जाईल.",
+    confirmFinalNotice:
+      "हे वैद्यकीय निदान किंवा उपचार नाही. माहिती डेटाबेसमध्ये सुरक्षित नोंदवली गेल्यानंतरच नोंदणी क्रमांक दिसेल.",
     listenSummaryButton: "सारांश ऐका",
     listeningLoading: "आवाज तयार होत आहे...",
     ttsUnavailableNote: "आवाज सध्या सुरू होत नाही; कृपया वरचा मजकूर वाचून तपासा.",
-    uncertaintyWarningTitle: "कृपया ही माहिती नीट तपासा",
-    confirmCheckbox: "हा सारांश माझ्या म्हणण्याप्रमाणे बरोबर आहे.",
+    uncertaintyWarningTitle: "कृपया ही अस्पष्ट माहिती नीट तपासा",
+    confirmCheckbox: "मी वाचलेला सारांश माझ्या म्हणण्याप्रमाणे बरोबर आहे आणि तो डॉक्टरकडे पाठवायचा आहे.",
     confirmSubmitButton: "खात्री करून डॉक्टरांकडे पाठवा",
     backToEditButton: "मागे जाऊन दुरुस्त करा",
-    submittedTitle: "तुमची माहिती सुरक्षितरीत्या पोहोचली",
-    submittedSubtitle: "तपासणीच्या वेळी डॉक्टरांना हा क्रमांक दाखवा.",
+    submittedTitle: "तुमची माहिती सुरक्षितरीत्या नोंदवली गेली",
+    submittedSubtitle: "तपासणीच्या वेळी डॉक्टरांना हा नोंदणी क्रमांक दाखवा.",
     consultationIdLabel: "नोंदणी क्रमांक",
     doneNewPatientButton: "पूर्ण झाले, नवीन रुग्ण",
+    notReportedShort: "नोंदवलेले नाही",
     genericError: "तांत्रिक अडचण आली. कृपया पुन्हा प्रयत्न करा.",
   },
   hi: {
     appName: "VaaniDoc",
     tagline: "हर मरीज़ की बात, उन्हीं की भाषा में.",
     nonDiagnosticNotice:
-      "यह सुविधा केवल डॉक्टर से मिलने से पहले परेशानी लिखवाने के लिए है. यहाँ कोई जांच या दवाई नहीं बताई जाती.",
+      "यह सुविधा केवल डॉक्टर से मिलने से पहले परेशानी दर्ज कराने के लिए है. यहाँ कोई जांच या दवाई नहीं बताई जाती.",
     demoModeBanner:
-      "प्रीव्यू मोड: सैंपल डेटा अस्थायी मेमोरी में है (अस्पताल के मुख्य डेटाबेस में सेव नहीं)",
+      "प्रीव्यू मोड: सैंपल डेटा काल्पनिक है और केवल अस्थायी मेमोरी में है (अस्पताल के डेटाबेस में सेव नहीं).",
     newPatientReset: "नया मरीज़",
-    stepLabels: ["भाषा", "सहमति", "आवाज़", "सवाल", "जाँचें", "पुष्टि"],
+    stepLabels: ["भाषा", "सहमति", "बोलें", "टेक्स्ट", "सवाल", "सुधार", "भेजें"],
     chooseLanguageTitle: "अपनी भाषा चुनें",
     chooseLanguageSubtitle: "अपनी परेशानी बताने के लिए मराठी या हिंदी चुनें.",
-    consentTitle: "जानकारी और सहमति",
+    consentTitle: "जानकारी और शुरुआती सहमति",
+    consentSeparateNote:
+      "यह सहमति केवल आपकी बात लिखने के लिए है. डॉक्टर को भेजने से पहले आप पूरा सारांश देखकर अलग से अंतिम पुष्टि करेंगे.",
     consentPoints: [
       "आपके बताए लक्षण, सवालों के जवाब और किए गए सुधार यहाँ दर्ज होंगे.",
       "आपके मूल शब्द सुरक्षित रखकर डॉक्टर की भाषा में सारांश बनाया जाएगा.",
-      "आपकी आवाज़ की रिकॉर्डिंग सेव नहीं होती; केवल लिखा हुआ टेक्स्ट सेव होता है.",
-      "केवल अधिकृत डॉक्टर ही यह जानकारी देख सकते हैं.",
+      "आपकी कच्ची आवाज़ (ऑडियो) सेव नहीं की जाती; केवल लिखा हुआ टेक्स्ट सेव होता है.",
+      "केवल इसी क्लिनिक के अधिकृत डॉक्टर यह जानकारी देख सकते हैं.",
     ],
-    consentCheckbox: "डॉक्टर को दिखाने के लिए अपनी जानकारी दर्ज करने की मेरी सहमति है.",
+    consentCheckbox: "मैं अपनी जानकारी दर्ज करने और सारांश तैयार करने की सहमति देता/देती हूँ.",
     consentButton: "आगे बढ़ें",
     voiceTitle: "अपनी परेशानी बताएँ",
-    voiceSubtitle: "नीचे दिया माइक बटन दबाकर आराम से बोलें. पूरा होने पर रोकें.",
+    voiceSubtitle: "माइक बटन दबाकर आराम से बोलें या नीचे टाइप करें.",
+    micRequesting: "माइक अनुमति की जाँच हो रही है...",
     micReady: "बोलने के लिए तैयार",
     micListening: "सुन रहा हूँ, अपनी बात बोलें",
-    micProcessing: "टेक्स्ट तैयार हो रहा है...",
+    micProcessing: "आवाज़ को टेक्स्ट में बदला जा रहा है...",
+    micSuccessCaptured: "आपकी बात दर्ज कर ली गई.",
     micPermissionDenied:
-      "माइक की अनुमति नहीं मिली. कृपया अनुमति दें या नीचे टाइप करके भेजें.",
-    micTooShort: "आवाज़ बहुत कम या छोटी थी. दोबारा बोलें या नीचे टाइप करें.",
+      "माइक की अनुमति नहीं मिली है. ब्राउज़र में अनुमति दें या नीचे टाइप करें.",
+    micHardwareNotFound:
+      "इस डिवाइस पर माइक नहीं मिला. कृपया नीचे टाइप करके अपनी परेशानी लिखें.",
+    micTooShort:
+      "आवाज़ बहुत कम, छोटी या केवल शोर थी. कृपया दोबारा स्पष्ट बोलें या नीचे टाइप करें.",
+    transcriptionFailed:
+      "आवाज़ से टेक्स्ट नहीं बन पाया. कृपया दोबारा कोशिश करें या नीचे टाइप करें.",
+    networkTimeoutError:
+      "नेटवर्क में ज़्यादा समय लगा. कृपया दोबारा प्रयास करें; आपका टेक्स्ट सुरक्षित है.",
     startRecording: "बोलना शुरू करें",
     stopRecording: "रोकें और आगे बढ़ें",
     cancelRecording: "रद्द करें",
     retryRecording: "दोबारा कोशिश करें",
     typeInsteadLabel: "या यहाँ टाइप करें",
     typeInsteadPlaceholder: "जैसे: मुझे दो दिन से सूखी खाँसी और हल्का बुख़ार है",
-    submitTextButton: "आगे भेजें",
-    sampleChipsLabel: "सैंपल वाक्य चुनें",
+    submitTextButton: "यह टेक्स्ट इस्तेमाल करें",
+    sampleChipsLabel: "जाँच के लिए काल्पनिक सैंपल वाक्य (असली मरीज़ का डेटा नहीं)",
     samplePhrases: [
       {
-        label: "खाँसी और हल्का बुख़ार",
+        label: "काल्पनिक: खाँसी और हल्का बुख़ार",
         text: "मुझे दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार आ रहा है।",
       },
       {
-        label: "अस्पष्ट परेशानी",
+        label: "काल्पनिक: अस्पष्ट परेशानी",
         text: "कुछ अजीब लग रहा है",
       },
       {
-        label: "सीने में भारीपन (आपात चेतावनी)",
+        label: "काल्पनिक: सीने में भारीपन (आपात चेतावनी)",
         text: "सुबह से सीने में भारीपन और सांस लेने में तकलीफ हो रही है।",
       },
     ],
+    transcriptReviewTitle: "अपनी बोली हुई बात जाँचें",
+    transcriptReviewSubtitle:
+      "अगर सुनने में कोई शब्द गलत लिखा गया हो तो यहीं सुधारें या फिर से बोलें. आपकी मूल बात सुरक्षित रहेगी.",
+    transcriptReviewFieldLabel: "दर्ज की गई मुख्य बात (हिन्दी)",
+    transcriptReviewTranslationLabel: "डॉक्टर के लिए अंग्रेज़ी अर्थ",
+    transcriptReviewContinue: "सही है, आगे के सवालों पर जाएँ",
+    transcriptReviewRerecord: "फिर से बोलें",
     followupTitle: "एक छोटा सवाल",
     followupSubtitle: "डॉक्टर को पूरी बात मिल सके, इसलिए एक बार में एक सवाल पूछा जा रहा है.",
     answerVoiceHint: "बोलकर या टाइप करके जवाब दें",
@@ -216,29 +271,33 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
       "आपके बताए लक्षणों पर तुरंत ध्यान देने की ज़रूरत हो सकती है. कृपया अभी अस्पताल स्टाफ को बताएँ या 108 / 112 पर कॉल करें.",
     emergencyExpressFinish: "तुरंत जाँचें और भेजें",
     emergencyStopHelp: "रुकें और मदद लें",
-    reviewTitle: "अपनी जानकारी जाँचें और सुधारें",
+    reviewTitle: "पूरी जानकारी जाँचें और सुधारें",
     reviewSubtitle:
-      "डॉक्टर को भेजने से पहले देख लें कि आपके शब्द सही दर्ज हुए हैं.",
+      "डॉक्टर को भेजने से पहले देख लें कि आपकी बात और सभी जवाब सही लिखे हैं.",
     originalStoryLabel: "आपकी मुख्य बात",
+    originalPreservedBadge: "आपकी पहली रिकॉर्डिंग के मूल शब्द सुरक्षित हैं",
     answersSectionLabel: "सवालों के जवाब",
     saveEditButton: "सुधार सेव करें",
     voiceReRecordButton: "फिर से बोलें",
-    editSavedNote: "सुधार सेव हो गया और सारांश अपडेट कर दिया गया.",
+    editSavedNote: "सुधार सेव हो गया और बदलाव का इतिहास दर्ज कर दिया गया.",
     proceedConfirmButton: "अंतिम सारांश देखें",
-    confirmTitle: "अंतिम पुष्टि",
+    confirmTitle: "अंतिम पुष्टि और भेजना",
     confirmSubtitle:
-      "यह सारांश आपके बताए शब्दों पर आधारित है. सही लगे तो डॉक्टर को भेजें.",
+      "यह सारांश आपके जाँचे गए शब्दों पर आधारित है. नीचे पुष्टि करने के बाद ही यह डॉक्टर तक पहुँचेगा.",
+    confirmFinalNotice:
+      "यह कोई मेडिकल निदान या सलाह नहीं है. डेटाबेस में सुरक्षित सेव होने के बाद ही पंजीकरण नंबर दिखेगा.",
     listenSummaryButton: "सारांश सुनें",
     listeningLoading: "आवाज़ तैयार हो रही है...",
     ttsUnavailableNote: "अभी आवाज़ नहीं चल पा रही है; कृपया ऊपर लिखा पाठ पढ़ लें.",
-    uncertaintyWarningTitle: "कृपया इस हिस्से को ध्यान से जाँचें",
-    confirmCheckbox: "ऊपर लिखा सारांश मेरे कहे अनुसार सही है.",
+    uncertaintyWarningTitle: "कृपया इस अस्पष्ट हिस्से को ध्यान से जाँचें",
+    confirmCheckbox: "मैंने पढ़ा सारांश मेरे कहे अनुसार सही है और मैं इसे डॉक्टर को भेजना चाहता/चाहती हूँ.",
     confirmSubmitButton: "पुष्टि करके डॉक्टर को भेजें",
     backToEditButton: "पीछे जाकर सुधारें",
-    submittedTitle: "आपकी जानकारी सुरक्षित रूप से पहुँच गई",
-    submittedSubtitle: "डॉक्टर को दिखाने के लिए यह नंबर अपने पास रखें.",
+    submittedTitle: "आपकी जानकारी सुरक्षित रूप से दर्ज हो गई",
+    submittedSubtitle: "जाँच के समय डॉक्टर को यह पंजीकरण नंबर दिखाएँ.",
     consultationIdLabel: "पंजीकरण नंबर",
     doneNewPatientButton: "पूरा हुआ, नया मरीज़",
+    notReportedShort: "दर्ज नहीं",
     genericError: "तकनीकी समस्या आई है. कृपया दोबारा प्रयास करें.",
   },
 };

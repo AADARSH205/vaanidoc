@@ -292,6 +292,19 @@ export class InMemoryDemoRepository implements IntakeRepository {
     const c = this.getMutableDraft(id, tokenHash);
     if (!c.original_transcript) {
       c.original_transcript = transcript;
+    } else if (c.edited_transcript && c.edited_transcript !== transcript) {
+      const logs = this.corrections.get(id) ?? [];
+      logs.push({
+        id: randomUUID(),
+        consultation_id: id,
+        target_type: "transcript",
+        target_key: "main_transcript",
+        previous_text: c.edited_transcript,
+        new_text: transcript,
+        edit_source: "voice",
+        created_at: new Date().toISOString(),
+      });
+      this.corrections.set(id, logs);
     }
     c.edited_transcript = transcript;
     c.updated_at = new Date().toISOString();
@@ -679,15 +692,29 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     transcript: string
   ): Promise<ConsultationDetail> {
     const detail = await this.assertMutableDraft(id, tokenHash);
+    const now = new Date().toISOString();
+    const client = this.db();
     const patch: Record<string, unknown> = {
       edited_transcript: transcript,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     };
     if (!detail.original_transcript) {
       patch.original_transcript = transcript;
     }
-    const { error } = await this.db().from("consultations").update(patch).eq("id", id);
+    const { error } = await client.from("consultations").update(patch).eq("id", id);
     if (error) throw new Error(`Failed saving transcript: ${error.message}`);
+
+    if (detail.original_transcript && detail.edited_transcript && detail.edited_transcript !== transcript) {
+      const { error: histErr } = await client.from("correction_history").insert({
+        consultation_id: id,
+        target_type: "transcript",
+        target_key: "main_transcript",
+        previous_text: detail.edited_transcript,
+        new_text: transcript,
+        edit_source: "voice",
+      });
+      if (histErr) throw new Error(`Failed recording transcript replacement history: ${histErr.message}`);
+    }
     return this.loadDetail(id);
   }
 

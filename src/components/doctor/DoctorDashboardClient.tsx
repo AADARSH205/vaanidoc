@@ -10,7 +10,9 @@ import type {
   DoctorProfileRecord,
   PatientLanguage,
 } from "@/lib/clinical/types";
+import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -32,20 +34,28 @@ export function DoctorDashboardClient({
   const [langFilter, setLangFilter] = useState<"all" | PatientLanguage>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingList, setLoadingList] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const debouncedQuery = useDebounce(searchQuery, 260);
   const firstMountRef = useRef(true);
 
   async function refreshQueue(nextStatus: "all" | "submitted" | "reviewed", q: string) {
     setLoadingList(true);
+    setActionError(null);
     try {
       const params = new URLSearchParams({ status: nextStatus });
       if (q.trim()) params.set("q", q.trim());
-      const res = await fetch(`/api/doctor/consultations?${params.toString()}`);
+      const res = await fetchWithTimeout(`/api/doctor/consultations?${params.toString()}`, {
+        timeoutMs: 12_000,
+      });
       if (res.ok) {
         const data = (await res.json()) as { consultations: ConsultationRecord[] };
         setConsultations(data.consultations);
+      } else {
+        setActionError("Could not refresh queue right now.");
       }
+    } catch {
+      setActionError("Network timeout while refreshing queue.");
     } finally {
       setLoadingList(false);
     }
@@ -60,19 +70,25 @@ export function DoctorDashboardClient({
   }, [debouncedQuery, statusFilter]);
 
   async function handleLanguageChange(lang: DoctorLanguage) {
-    const res = await fetch("/api/doctor/preferences", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ preferredLanguage: lang }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { profile: DoctorProfileRecord };
-      setDoctor(data.profile);
+    setActionError(null);
+    try {
+      const res = await fetchWithTimeout("/api/doctor/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        timeoutMs: 10_000,
+        body: JSON.stringify({ preferredLanguage: lang }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { profile: DoctorProfileRecord };
+        setDoctor(data.profile);
+      }
+    } catch {
+      setActionError("Could not update language preference.");
     }
   }
 
   async function handleLogout() {
-    await fetch("/api/doctor/logout", { method: "POST" });
+    await fetchWithTimeout("/api/doctor/logout", { method: "POST", timeoutMs: 8000 }).catch(() => {});
     router.push("/doctor/login");
     router.refresh();
   }
@@ -92,6 +108,9 @@ export function DoctorDashboardClient({
     };
   }, [consultations]);
 
+  const clinicLabel =
+    doctor.clinic_id === "default-clinic" ? "VaaniDoc Outpatient Clinic" : doctor.clinic_id;
+
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)]">
       {isDemoMode && <DemoModeBanner />}
@@ -108,7 +127,7 @@ export function DoctorDashboardClient({
                 Outpatient intake queue
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                {doctor.full_name} · {doctor.clinic_id}
+                {doctor.full_name} · {clinicLabel}
               </p>
             </div>
           </div>
@@ -140,7 +159,6 @@ export function DoctorDashboardClient({
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-        {/* Compact figures row */}
         <section aria-label="Queue overview" className="grid grid-cols-3 gap-3 sm:gap-4">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5">
             <p className="text-xs text-[var(--text-muted)]">Shown in view</p>
@@ -162,7 +180,6 @@ export function DoctorDashboardClient({
           </div>
         </section>
 
-        {/* Interactive controls bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="inline-flex rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
@@ -237,8 +254,14 @@ export function DoctorDashboardClient({
         </div>
 
         <p className="text-xs text-[var(--text-muted)]">
-          Sorted chronologically by submission time. VaaniDoc does not triage or reorder patients.
+          Sorted chronologically by submission time. VaaniDoc does not triage or reorder patients. Items marked Synthetic sample contain fictional demonstration records.
         </p>
+
+        {actionError && (
+          <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
+            {actionError}
+          </div>
+        )}
 
         {loadingList ? (
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
@@ -250,82 +273,91 @@ export function DoctorDashboardClient({
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_1px_3px_rgba(17,24,39,0.04)] overflow-hidden">
-            {visibleConsultations.map((c) => (
-              <Link
-                key={c.id}
-                href={`/doctor/consultations/${c.id}`}
-                className="block px-4 sm:px-6 py-4 hover:bg-[var(--bg-canvas)] transition-colors group"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-mono-id rounded-md bg-[var(--bg-raised)] px-2.5 py-0.5 text-xs sm:text-sm font-medium text-[var(--text-primary)]">
-                        {c.consultation_code}
-                      </span>
-
-                      <span className="text-xs font-medium text-[var(--text-secondary)]">
-                        {c.patient_language === "mr" ? "Marathi" : "Hindi"}
-                      </span>
-
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            c.status === "reviewed"
-                              ? "bg-[var(--pine-primary)]"
-                              : "bg-[var(--brand-primary)]"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={
-                            c.status === "reviewed"
-                              ? "text-[var(--pine-ink)]"
-                              : "text-[var(--text-secondary)]"
-                          }
-                        >
-                          {c.status === "reviewed" ? "Reviewed" : "Pending review"}
+            {visibleConsultations.map((c) => {
+              const synthetic = isSyntheticDemoCode(c.consultation_code);
+              return (
+                <Link
+                  key={c.id}
+                  href={`/doctor/consultations/${c.id}`}
+                  className="block px-4 sm:px-6 py-4 hover:bg-[var(--bg-canvas)] transition-colors group"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 space-y-2 flex-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono-id rounded-md bg-[var(--bg-raised)] px-2.5 py-0.5 text-xs sm:text-sm font-medium text-[var(--text-primary)]">
+                          {c.consultation_code}
                         </span>
-                      </span>
 
-                      {c.uncertain_segments.length > 0 && (
-                        <span className="text-xs font-medium text-[var(--status-uncertain-ink)]">
-                          {c.uncertain_segments.length} unclear segment
-                          {c.uncertain_segments.length > 1 ? "s" : ""}
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                          {c.patient_language === "mr" ? "Marathi" : "Hindi"}
                         </span>
-                      )}
 
-                      {c.emergency_flag_detected && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--status-emergency-bg)] border border-[var(--status-emergency-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-emergency-ink)]">
-                          <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          Urgent symptoms mentioned
+                        {synthetic && (
+                          <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-uncertain-ink)]">
+                            Synthetic sample
+                          </span>
+                        )}
+
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              c.status === "reviewed"
+                                ? "bg-[var(--pine-primary)]"
+                                : "bg-[var(--brand-primary)]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={
+                              c.status === "reviewed"
+                                ? "text-[var(--pine-ink)]"
+                                : "text-[var(--text-secondary)]"
+                            }
+                          >
+                            {c.status === "reviewed" ? "Reviewed" : "Pending review"}
+                          </span>
                         </span>
+
+                        {c.uncertain_segments.length > 0 && (
+                          <span className="text-xs font-medium text-[var(--status-uncertain-ink)]">
+                            {c.uncertain_segments.length} unclear segment
+                            {c.uncertain_segments.length > 1 ? "s" : ""}
+                          </span>
+                        )}
+
+                        {c.emergency_flag_detected && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--status-emergency-bg)] border border-[var(--status-emergency-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-emergency-ink)]">
+                            <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                            Urgent symptoms mentioned
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-sm sm:text-base font-medium text-[var(--text-primary)] line-clamp-2">
+                        {c.english_translation || c.edited_transcript || c.original_transcript}
+                      </p>
+
+                      {c.edited_transcript && (
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] line-clamp-1">
+                          {c.edited_transcript}
+                        </p>
                       )}
                     </div>
 
-                    <p className="text-sm sm:text-base font-medium text-[var(--text-primary)] line-clamp-2">
-                      {c.english_translation || c.edited_transcript || c.original_transcript}
-                    </p>
-
-                    {c.edited_transcript && (
-                      <p className="text-xs sm:text-sm text-[var(--text-muted)] line-clamp-1">
-                        {c.edited_transcript}
-                      </p>
-                    )}
+                    <div className="shrink-0 flex flex-col items-end gap-2">
+                      <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        {new Date(c.created_at).toLocaleString()}
+                      </span>
+                      <ChevronRight
+                        className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] transition-colors"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
-
-                  <div className="shrink-0 flex flex-col items-end gap-2">
-                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                      {new Date(c.created_at).toLocaleString()}
-                    </span>
-                    <ChevronRight
-                      className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] transition-colors"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         )}
       </main>

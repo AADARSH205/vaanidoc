@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -10,9 +10,11 @@ import {
   ClipboardCheck,
   FileText,
   History,
+  Info,
   Quote,
 } from "lucide-react";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
+import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
 import type {
   ConsultationDetail,
   DoctorLanguage,
@@ -20,6 +22,7 @@ import type {
   FieldStatus,
   LocalizedSummary,
 } from "@/lib/clinical/types";
+import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -50,30 +53,53 @@ export function ConsultationDetailView({
   const [markReviewed, setMarkReviewed] = useState(true);
   const [savingNote, setSavingNote] = useState(false);
   const [switchingLang, setSwitchingLang] = useState(false);
+  const [langError, setLangError] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [noteSavedToast, setNoteSavedToast] = useState(false);
 
+  const synthetic = isSyntheticDemoCode(detail.consultation_code);
+
+  const fieldCounts = useMemo(() => {
+    let reported = 0;
+    let denied = 0;
+    let unknown = 0;
+    let missing = 0;
+    for (const id of APPROVED_QUESTION_IDS) {
+      const st = preferredSummary.fields[id]?.status;
+      if (st === "reported") reported += 1;
+      else if (st === "no") denied += 1;
+      else if (st === "unknown") unknown += 1;
+      else missing += 1;
+    }
+    return { reported, denied, unknown, missing };
+  }, [preferredSummary]);
+
   async function handleLanguageSwitch(lang: DoctorLanguage) {
     setSwitchingLang(true);
+    setLangError(null);
     try {
-      const prefRes = await fetch("/api/doctor/preferences", {
+      const prefRes = await fetchWithTimeout("/api/doctor/preferences", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 10_000,
         body: JSON.stringify({ preferredLanguage: lang }),
       });
-      if (!prefRes.ok) return;
+      if (!prefRes.ok) throw new Error("pref_failed");
       const prefData = (await prefRes.json()) as { profile: DoctorProfileRecord };
       setDoctor(prefData.profile);
 
-      const detailRes = await fetch(`/api/doctor/consultations/${detail.id}`);
-      if (detailRes.ok) {
-        const refreshed = (await detailRes.json()) as {
-          detail: ConsultationDetail;
-          preferredSummary: LocalizedSummary;
-        };
-        setDetail(refreshed.detail);
-        setPreferredSummary(refreshed.preferredSummary);
-      }
+      const detailRes = await fetchWithTimeout(`/api/doctor/consultations/${detail.id}`, {
+        timeoutMs: 25_000,
+      });
+      if (!detailRes.ok) throw new Error("detail_failed");
+      const refreshed = (await detailRes.json()) as {
+        detail: ConsultationDetail;
+        preferredSummary: LocalizedSummary;
+      };
+      setDetail(refreshed.detail);
+      setPreferredSummary(refreshed.preferredSummary);
+    } catch {
+      setLangError("Could not switch summary language. Please retry.");
     } finally {
       setSwitchingLang(false);
     }
@@ -86,9 +112,10 @@ export function ConsultationDetailView({
     setNoteError(null);
     setNoteSavedToast(false);
     try {
-      const res = await fetch(`/api/doctor/consultations/${detail.id}/notes`, {
+      const res = await fetchWithTimeout(`/api/doctor/consultations/${detail.id}/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: 15_000,
         body: JSON.stringify({ noteText: noteText.trim(), markReviewed }),
       });
       if (!res.ok) throw new Error("note_failed");
@@ -121,10 +148,15 @@ export function ConsultationDetailView({
               <BrandMark size="sm" />
             </span>
             <div className="pl-1">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono-id rounded-md bg-[var(--bg-raised)] px-2.5 py-0.5 text-base font-medium text-[var(--text-primary)]">
                   {detail.consultation_code}
                 </span>
+                {synthetic && (
+                  <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-uncertain-ink)]">
+                    Synthetic sample
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                   <span
                     className={`h-2 w-2 rounded-full ${
@@ -138,7 +170,7 @@ export function ConsultationDetailView({
                 </span>
               </div>
               <p className="text-xs text-[var(--text-muted)] tabular-nums mt-0.5">
-                Confirmed:{" "}
+                Patient confirmed:{" "}
                 {detail.patient_confirmed_at
                   ? new Date(detail.patient_confirmed_at).toLocaleString()
                   : "Not recorded"}
@@ -152,7 +184,7 @@ export function ConsultationDetailView({
               disabled={switchingLang}
               value={doctor.preferred_language}
               onChange={(e) => handleLanguageSwitch(e.target.value as DoctorLanguage)}
-              className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+              className="min-h-[38px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
             >
               <option value="en">English</option>
               <option value="hi">हिन्दी (Hindi)</option>
@@ -163,8 +195,22 @@ export function ConsultationDetailView({
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-6 sm:py-8 grid gap-6 lg:grid-cols-12 items-start">
-        {/* LEFT COLUMN: Patient-Reported & Source-Linked Intake */}
         <div className="lg:col-span-7 space-y-6">
+          {synthetic && (
+            <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--status-uncertain-ink)] flex items-start gap-2.5">
+              <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
+              <span>
+                Synthetic sample record: fictional patient data created for outpatient clinic demonstration.
+              </span>
+            </div>
+          )}
+
+          {langError && (
+            <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
+              {langError}
+            </div>
+          )}
+
           {detail.emergency_flag_detected && (
             <div
               role="alert"
@@ -173,16 +219,21 @@ export function ConsultationDetailView({
               <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
               <div className="text-sm">
                 <p className="font-semibold">Urgent symptoms mentioned (patient-reported, not triaged)</p>
-                <p>Verify the patient transcript below during assessment.</p>
+                <p>Verify the patient transcript below during clinical assessment.</p>
               </div>
             </div>
           )}
 
           <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-4">
-            <div className="border-b border-[var(--border-hairline)] pb-3 space-y-1">
-              <p className="text-xs font-medium text-[var(--brand-primary)]">
-                Patient-reported intake summary (not a diagnosis)
-              </p>
+            <div className="border-b border-[var(--border-hairline)] pb-3 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[var(--brand-primary)]">
+                  Patient-reported via intake assistant (not a diagnosis)
+                </p>
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {fieldCounts.reported} reported · {fieldCounts.denied} no · {fieldCounts.unknown} unknown · {fieldCounts.missing} missing
+                </span>
+              </div>
               <h2 className="text-xl font-semibold text-[var(--text-primary)]">
                 {preferredSummary.headline}
               </h2>
@@ -212,10 +263,18 @@ export function ConsultationDetailView({
               {APPROVED_QUESTION_IDS.map((id) => {
                 const f = preferredSummary.fields[id];
                 const meta = STATUS_DOT[f.status];
+                const isMissing = f.status === "not_reported";
+                const isUncertain = f.uncertain || f.status === "unknown";
                 return (
                   <div
                     key={id}
-                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 space-y-1.5"
+                    className={`rounded-xl border p-3.5 space-y-1.5 ${
+                      isUncertain
+                        ? "border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)]/45"
+                        : isMissing
+                          ? "border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)]"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[var(--text-muted)]">{f.label}</span>
@@ -224,7 +283,13 @@ export function ConsultationDetailView({
                         {meta.labelText}
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-[var(--text-primary)]">{f.value ?? "—"}</p>
+                    <p
+                      className={`text-sm font-medium ${
+                        isMissing ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {f.value ?? "Not reported"}
+                    </p>
                     {f.source_quote && (
                       <p className="text-xs text-[var(--text-muted)] flex items-start gap-1">
                         <Quote className="h-3 w-3 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
@@ -255,15 +320,19 @@ export function ConsultationDetailView({
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
                   Original transcript ({detail.patient_language === "mr" ? "Marathi" : "Hindi"})
                 </span>
-                <p className="text-base text-[var(--text-primary)]">{detail.original_transcript || "—"}</p>
+                <p className="text-base text-[var(--text-primary)]">
+                  {detail.original_transcript || "Not recorded"}
+                </p>
               </div>
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1.5">
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
-                  Verified transcript and translation
+                  Verified transcript and English translation
                 </span>
-                <p className="text-base text-[var(--text-primary)]">{detail.edited_transcript || "—"}</p>
+                <p className="text-base text-[var(--text-primary)]">
+                  {detail.edited_transcript || "Not recorded"}
+                </p>
                 <p className="text-sm text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-hairline)]">
-                  {detail.english_translation || "—"}
+                  {detail.english_translation || "Translation unavailable"}
                 </p>
               </div>
             </div>
@@ -279,7 +348,7 @@ export function ConsultationDetailView({
                     >
                       <p className="font-medium text-[var(--text-primary)]">{ans.question_text_en}</p>
                       <p className="text-[var(--text-secondary)]">
-                        Verified ({ans.answer_status}): {ans.edited_answer || "—"}
+                        Verified ({ans.answer_status}): {ans.edited_answer || "Not reported"}
                       </p>
                       {ans.original_answer !== ans.edited_answer && (
                         <p className="text-xs text-[var(--text-muted)]">
@@ -318,11 +387,10 @@ export function ConsultationDetailView({
           </section>
         </div>
 
-        {/* RIGHT COLUMN: Visually Distinct Doctor-Authored Clinical Sheet */}
         <aside className="lg:col-span-5 rounded-2xl border border-[var(--doctor-border)] border-t-[3px] border-t-[var(--brand-primary)] bg-[var(--doctor-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5">
           <div className="border-b border-[var(--doctor-border)] pb-3 space-y-1">
             <p className="text-xs font-medium text-[var(--brand-primary)]">
-              Clinician-authored notes
+              Clinician-authored section (separate from AI summary)
             </p>
             <h2 className="text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />

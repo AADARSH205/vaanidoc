@@ -26,13 +26,13 @@ interface DemoScenario {
 const SCENARIOS: DemoScenario[] = [
   {
     id: "fever",
-    code: "VD-PR4812",
+    code: "VD-DEMO01",
     tabLabel: "Fever & throat",
-    patientLangLabel: "Marathi intake",
+    patientLangLabel: "Marathi synthetic example",
     spokenOriginal: "तीन दिवसांपासून ताप आणि गशात दुखत आहे.",
     correctedText: "तीन दिवसांपासून ताप आणि घशात दुखत आहे.",
     wasEdited: true,
-    uncertainNote: "Patient took an unnamed tablet bought over the counter.",
+    uncertainNote: "Patient took an unnamed tablet bought from a pharmacy.",
     urgentNotice: false,
     structured: [
       { topic: "Main concern", status: "reported", value: "Fever and throat pain" },
@@ -63,7 +63,7 @@ const SCENARIOS: DemoScenario[] = [
     id: "cough",
     code: "VD-HN2074",
     tabLabel: "Evening cough",
-    patientLangLabel: "Hindi intake",
+    patientLangLabel: "Hindi synthetic example",
     spokenOriginal: "दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार आ रहा है।",
     correctedText: "दो दिन से सूखी खाँसी और शाम को हल्का बुख़ार आ रहा है।",
     wasEdited: false,
@@ -98,7 +98,7 @@ const SCENARIOS: DemoScenario[] = [
     id: "urgent",
     code: "VD-UR9150",
     tabLabel: "Chest heaviness",
-    patientLangLabel: "Hindi alert",
+    patientLangLabel: "Hindi synthetic alert",
     spokenOriginal: "सुबह से सीने में भारीपन और थोड़ा चक्कर जैसा लग रहा है।",
     correctedText: "सुबह से सीने में भारीपन और थोड़ा चक्कर जैसा लग रहा है।",
     wasEdited: false,
@@ -144,9 +144,8 @@ export function InteractiveIntakePreview() {
 
   return (
     <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_6px_24px_rgba(17,24,39,0.05)] overflow-hidden">
-      {/* Top interactive scenario bar */}
       <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Sample outpatient recordings" className="flex flex-wrap gap-1.5">
+        <div role="tablist" aria-label="Synthetic outpatient examples" className="flex flex-wrap gap-1.5">
           {SCENARIOS.map((item, idx) => {
             const selected = idx === scenarioIdx;
             return (
@@ -170,18 +169,22 @@ export function InteractiveIntakePreview() {
             );
           })}
         </div>
-        <span className="font-mono-id rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-2 py-0.5 text-xs font-medium text-[var(--brand-primary)]">
-          {active.code}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-uncertain-ink)]">
+            Synthetic example
+          </span>
+          <span className="font-mono-id rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-2 py-0.5 text-xs font-medium text-[var(--brand-primary)]">
+            {active.code}
+          </span>
+        </div>
       </div>
 
-      {/* Stage switcher */}
       <div className="border-b border-[var(--border-hairline)] px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
         {(
           [
-            { id: "spoken", label: "1. Verbatim & edit" },
-            { id: "structured", label: "2. Fields extracted" },
-            { id: "doctor", label: "3. Doctor note" },
+            { id: "spoken", label: "1. Corrected transcript" },
+            { id: "structured", label: "2. Structured check" },
+            { id: "doctor", label: "3. Doctor summary" },
           ] as const
         ).map((tab) => {
           const isCurrent = stage === tab.id;
@@ -202,7 +205,6 @@ export function InteractiveIntakePreview() {
         })}
       </div>
 
-      {/* Stage content */}
       <div className="p-5 space-y-4 min-h-[296px] flex flex-col justify-between">
         {stage === "spoken" && (
           <div className="space-y-4 animate-enter">
@@ -217,7 +219,7 @@ export function InteractiveIntakePreview() {
                   className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-tint)] cursor-pointer transition-colors"
                 >
                   <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  {showEdited ? "Show raw speech" : "Apply patient edit"}
+                  {showEdited ? "Show raw speech" : "Show patient edit"}
                 </button>
               )}
             </div>
@@ -254,7 +256,7 @@ export function InteractiveIntakePreview() {
             ) : (
               <div className="rounded-xl border border-[var(--pine-border)] bg-[var(--pine-tint)] p-3 text-xs text-[var(--pine-ink)] flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span>All stated details confirmed with no unverified guesses.</span>
+                <span>All stated details confirmed without unverified assumptions.</span>
               </div>
             )}
           </div>
@@ -336,19 +338,18 @@ export function InteractiveIntakePreview() {
             </div>
 
             <p className="text-xs text-[var(--text-muted)]">
-              Original Marathi/Hindi recording remains attached alongside doctor notes for traceability.
+              Original Marathi/Hindi recording remains attached alongside clinician notes for traceability.
             </p>
           </div>
         )}
 
-        {/* Footer link to test live flow */}
         <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs">
-          <span className="text-[var(--text-muted)]">Interactive walkthrough sample</span>
+          <span className="text-[var(--text-muted)]">Fictional synthetic walkthrough data</span>
           <Link
             href="/intake"
             className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] hover:underline"
           >
-            Try live intake
+            Start real intake
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
           </Link>
         </div>

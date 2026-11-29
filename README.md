@@ -8,7 +8,7 @@ Voice-first AI pre-consultation communication assistant for clinics and hospital
 ## Stack
 
 - **Frontend / Backend:** Next.js (App Router), React, TypeScript, Tailwind CSS
-- **Voice & AI (`@google/genai`):** `gemini-3.5-transcribe-live` (ephemeral-token streaming STT), `gemini-4-hydrogen` (fallback transcription, non-diagnostic structured JSON extraction, doctor-language translation), `gemini-3.8-flash-tts` (summary read-back)
+- **Voice & AI (`@google/genai`):** `gemini-3.5-transcribe-live` (ephemeral-token streaming STT), `gemini-3.5-flash-lite` with fallback `gemini-3.5-flash` / `gemini-4-hydrogen` (fallback transcription, non-diagnostic structured JSON extraction, doctor-language translation), `gemini-3.8-flash-tts` with fallback `gemini-3.8-flash-lite-tts` (summary read-back)
 - **Database & Auth:** Supabase PostgreSQL + Supabase Auth + Row Level Security (with clearly labeled local **Demo Mode** when env keys are omitted)
 
 ## Quick Start
@@ -24,9 +24,10 @@ Voice-first AI pre-consultation communication assistant for clinics and hospital
    - `SUPABASE_SERVICE_ROLE_KEY`
 3. If using Live Supabase:
    - Apply `supabase/migrations/001_initial_schema.sql` in your Supabase SQL editor / CLI.
-   - Seed a doctor account:
+   - Seed a doctor account (and optionally 5 synthetic sample consultations):
      ```bash
      npm run seed:doctor
+     npm run seed:demo
      ```
 4. Start the app:
    ```bash

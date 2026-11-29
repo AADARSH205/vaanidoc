@@ -6,6 +6,18 @@ import type {
   StructuredSummary,
 } from "@/lib/clinical/types";
 
+export const SYNTHETIC_DEMO_CODES = new Set([
+  "VD-DEMO01",
+  "VD-HN2074",
+  "VD-UR9150",
+  "VD-MR6391",
+  "VD-MK5528",
+]);
+
+export function isSyntheticDemoCode(code: string | null | undefined): boolean {
+  return Boolean(code && SYNTHETIC_DEMO_CODES.has(code));
+}
+
 export interface DemoConsultationSeed {
   consultation: Omit<ConsultationRecord, "reviewed_by"> & { reviewed_by_demo: boolean };
   answers: Omit<ConsultationAnswerRecord, "id" | "consultation_id" | "created_at" | "updated_at">[];

@@ -3,6 +3,7 @@
 import { AudioTranscriptionConfigMode, GoogleGenAI, Modality, type Session } from "@google/genai";
 import type { PatientLanguage } from "@/lib/clinical/types";
 import { int16ToBase64, uint8ToBase64 } from "@/lib/audio/pcm-recorder";
+import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
 
 export interface LiveTranscribeHandle {
   sendPcmChunk(pcm: Int16Array): void;
@@ -10,12 +11,18 @@ export interface LiveTranscribeHandle {
   cancel(): void;
 }
 
+const LIVE_CONNECT_TIMEOUT_MS = 6000;
+const FALLBACK_STT_TIMEOUT_MS = 35000;
+
 export async function startLiveTranscribeSession(opts: {
   language: PatientLanguage;
   onInterim: (text: string) => void;
   onFinalChunk: (text: string) => void;
 }): Promise<LiveTranscribeHandle> {
-  const tokenRes = await fetch("/api/live/token", { method: "POST" });
+  const tokenRes = await fetchWithTimeout("/api/live/token", {
+    method: "POST",
+    timeoutMs: 10000,
+  });
   if (!tokenRes.ok) {
     throw new Error("Could not acquire live transcription token.");
   }
@@ -39,7 +46,7 @@ export async function startLiveTranscribeSession(opts: {
       });
 
       const langCode = opts.language === "mr" ? "mr-IN" : "hi-IN";
-      session = await ai.live.connect({
+      const connectPromise = ai.live.connect({
         model: tokenPayload.model || "gemini-3.5-transcribe-live",
         config: {
           responseModalities: [Modality.TEXT],
@@ -77,6 +84,13 @@ export async function startLiveTranscribeSession(opts: {
           },
         },
       });
+
+      session = await Promise.race([
+        connectPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("live_connect_timeout")), LIVE_CONNECT_TIMEOUT_MS)
+        ),
+      ]);
     } catch {
       liveFailed = true;
       session = null;
@@ -113,9 +127,10 @@ export async function startLiveTranscribeSession(opts: {
         }
       }
 
-      const fallbackRes = await fetch("/api/intake/transcribe", {
+      const fallbackRes = await fetchWithTimeout("/api/intake/transcribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: FALLBACK_STT_TIMEOUT_MS,
         body: JSON.stringify({
           audioBase64: uint8ToBase64(wavBytes),
           mimeType: "audio/wav",
@@ -123,7 +138,7 @@ export async function startLiveTranscribeSession(opts: {
         }),
       });
       if (!fallbackRes.ok) {
-        throw new Error("Voice transcription failed. Please retry or type below.");
+        throw new Error("transcription_failed");
       }
       const data = (await fallbackRes.json()) as { transcript: string };
       return data.transcript.trim();

@@ -7,10 +7,12 @@ Base URL: `http://localhost:3000` (or deployed Next.js origin)
 - **Patient Session Auth (`vaanidoc_session`):** Created on `POST /api/consultations/start` after explicit patient consent (`consentGiven: true`). Stored as an `HttpOnly`, `SameSite=Lax` cookie containing a random token whose SHA-256 hash matches `consultations.session_token_hash` for a single `draft` consultation. Cleared automatically on `POST /api/consultations/[id]/confirm` and `POST /api/consultations/reset`.
 - **Doctor Auth:** Uses Supabase Auth SSR session cookies in Live Mode, or the `HttpOnly` `vaanidoc_demo_doctor` signed cookie in Demo Mode (`POST /api/doctor/login`). Every doctor endpoint restricts access to `doctor_profiles.clinic_id`.
 - **Error Format:**
-  - Validation errors (`400`): `{ "error": "Invalid request payload", "details": { "<field>": ["..."] } }`
+  - Validation / Malformed JSON (`400`): `{ "error": "Invalid request payload" | "Invalid JSON request body", "details"?: { "<field>": ["..."] } }`
   - Auth/Session errors (`401` / `403`): `{ "error": "..." }`
   - Missing resource (`404`): `{ "error": "Consultation not found." }`
   - Locked/Post-submit mutation (`409`): `{ "error": "Consultation has already been submitted and cannot be modified." }`
+  - Rate limit exceeded (`429`): `{ "error": "Too many requests. Please wait before retrying." }` (with `Retry-After` header)
+- **Property Sanitization:** Server-only fields (`session_token_hash`, `idempotency_key`) are omitted from all JSON responses.
 - **Filtering & Ordering (`GET /api/doctor/consultations`):** Supports `?status=all|submitted|reviewed` and `?q=<search>`. Always ordered chronologically (`created_at DESC`) with no autonomous triage re-ranking.
 
 ---
@@ -24,7 +26,7 @@ Records patient consent and opens a new draft consultation.
 - **Request Body (`application/json`):**
   - `patientLanguage` (`"mr" | "hi"`, required)
   - `consentGiven` (`true`, required)
-  - `clinicId` (`string`, optional, default `"default-clinic"`)
+  - `clinicId` (`string`, optional, default `"default-clinic"`, validated against `ALLOWED_CLINIC_IDS`)
 - **Responses:**
   - `201 Created`:
     ```json
@@ -77,10 +79,10 @@ Mints a constrained, short-lived ephemeral token for browser WebSocket connectio
   ```
 
 ### 5. `POST /api/intake/transcribe`
-Fallback unary audio transcription (`gemini-4-hydrogen`) when live WebSocket streaming fails.
+Fallback unary audio transcription (`gemini-3.5-flash-lite` with fallback `gemini-3.5-flash` / `gemini-4-hydrogen`) when live WebSocket streaming fails.
 
 - **Auth:** Required `vaanidoc_session` (active `draft`)
-- **Request Body:** `{ "audioBase64": "<base64>", "mimeType": "audio/wav", "patientLanguage": "mr" | "hi" }`
+- **Request Body:** `{ "audioBase64": "<base64 <= 10MB>", "mimeType": "audio/wav"|"audio/webm"|"audio/ogg"|"audio/mp4"|"audio/mpeg", "patientLanguage": "mr" | "hi" }`
 - **Responses:**
   - `200 OK`: `{ "transcript": "तीन दिवसांपासून ताप आहे.", "uncertainSegments": [] }`
   - `400 Bad Request`: Empty `audioBase64` (`< 8` chars) or invalid schema.
@@ -111,7 +113,7 @@ Saves initial transcript or follow-up answer, generates non-diagnostic structure
 Applies a patient text or voice correction to `edited_transcript` or `edited_answer`, preserves `original_*`, appends `correction_history`, and recomputes summary + emergency flags.
 
 - **Auth:** Required `vaanidoc_session` (active `draft`)
-- **Request Body:** `{ "consultationId": "<uuid>", "targetType": "transcript"|"answer", "targetKey": "main_transcript" | QuestionId, "newText": string, "editSource": "text"|"voice" }`
+- **Request Body:** `{ "consultationId": "<uuid>", "targetType": "transcript"|"answer", "targetKey": "main_transcript" (for transcript) | QuestionId (for answer), "newText": string, "editSource": "text"|"voice" }`
 - **Responses:** `200 OK` `{ "detail": { ... }, "nextQuestion": ... }`; `400` / `401` / `404` / `409`.
 - **cURL:**
   ```bash
@@ -121,7 +123,7 @@ Applies a patient text or voice correction to `edited_transcript` or `edited_ans
   ```
 
 ### 8. `POST /api/intake/tts`
-Synthesizes patient-language summary audio (`audio/wav`) using `gemini-3.8-flash-tts` for Step 6 verification read-back.
+Synthesizes patient-language summary audio (`audio/wav`) using `gemini-3.8-flash-tts` (with fallback `gemini-3.8-flash-lite-tts`) for final summary read-back.
 
 - **Auth:** Required `vaanidoc_session` (active `draft`)
 - **Request Body:** `{ "consultationId": "<uuid>" }`

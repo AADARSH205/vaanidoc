@@ -13,7 +13,7 @@ export function DemoModeBanner({ text }: DemoModeBannerProps) {
       <Info className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
       <span>
         {text ||
-          "Local preview mode: sample clinic data is stored in memory only"}
+          "Preview mode: synthetic sample data stored in memory only (not saved to a hospital database)."}
       </span>
     </div>
   );

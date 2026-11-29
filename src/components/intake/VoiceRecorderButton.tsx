@@ -1,21 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, RotateCcw, Square, X } from "lucide-react";
+import { CheckCircle2, Loader2, Mic, RotateCcw, Square, X } from "lucide-react";
 import type { PatientLanguage } from "@/lib/clinical/types";
 import type { PatientCopy } from "@/lib/i18n/patient";
 import { BrowserPcmRecorder, computeRmsEnergy } from "@/lib/audio/pcm-recorder";
 import { startLiveTranscribeSession, type LiveTranscribeHandle } from "@/lib/audio/live-transcribe-client";
+import { RequestTimeoutError } from "@/lib/http/fetch-with-timeout";
 
 interface VoiceRecorderButtonProps {
   language: PatientLanguage;
   copy: PatientCopy;
-  onTranscriptReady: (transcript: string) => void;
+  onTranscriptReady: (transcript: string) => void | Promise<void>;
   disabled?: boolean;
   showSampleChips?: boolean;
 }
 
-type MicPhase = "ready" | "listening" | "processing" | "error";
+type MicPhase = "ready" | "requesting" | "listening" | "processing" | "success" | "error";
+
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 export function VoiceRecorderButton({
   language,
@@ -29,10 +36,19 @@ export function VoiceRecorderButton({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [typedText, setTypedText] = useState("");
   const [audioLevel, setAudioLevel] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const recorderRef = useRef<BrowserPcmRecorder | null>(null);
   const liveRef = useRef<LiveTranscribeHandle | null>(null);
   const livePromiseRef = useRef<Promise<LiveTranscribeHandle> | null>(null);
+
+  useEffect(() => {
+    if (phase !== "listening") return;
+    const id = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [phase]);
 
   useEffect(() => {
     return () => {
@@ -47,9 +63,9 @@ export function VoiceRecorderButton({
     setErrorMsg(null);
     setInterimText("");
     setAudioLevel(0);
-    setPhase("listening");
+    setElapsedSeconds(0);
+    setPhase("requesting");
 
-    // Capture mic & create AudioContext inside direct click gesture (Safari iOS requirement + avoids wasting Live tokens on mic denial)
     const pendingChunks: Int16Array[] = [];
     const recorder = new BrowserPcmRecorder();
     recorderRef.current = recorder;
@@ -64,6 +80,8 @@ export function VoiceRecorderButton({
           pendingChunks.push(pcmChunk);
         }
       });
+
+      setPhase("listening");
 
       const livePromise = startLiveTranscribeSession({
         language,
@@ -90,10 +108,25 @@ export function VoiceRecorderButton({
       liveRef.current = null;
       livePromiseRef.current = null;
       setAudioLevel(0);
-      const isDenied =
+
+      if (
         err instanceof DOMException &&
-        (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
-      setErrorMsg(isDenied ? copy.micPermissionDenied : copy.genericError);
+        (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")
+      ) {
+        setErrorMsg(copy.micPermissionDenied);
+      } else if (
+        err instanceof DOMException &&
+        (err.name === "NotFoundError" ||
+          err.name === "DevicesNotFoundError" ||
+          err.name === "NotSupportedError" ||
+          err.name === "NotReadableError")
+      ) {
+        setErrorMsg(copy.micHardwareNotFound);
+      } else if (err instanceof RequestTimeoutError) {
+        setErrorMsg(copy.networkTimeoutError);
+      } else {
+        setErrorMsg(copy.genericError);
+      }
       setPhase("error");
     }
   }
@@ -126,17 +159,25 @@ export function VoiceRecorderButton({
     try {
       const text = liveHandle ? await liveHandle.finish(result.wavBytes) : "";
       liveRef.current = null;
-      if (!text.trim()) {
+      if (!text.trim() || text.trim() === "[silence]") {
         setErrorMsg(copy.micTooShort);
         setPhase("error");
         return;
       }
+      setPhase("success");
+      setInterimText(text.trim());
+      await onTranscriptReady(text.trim());
       setPhase("ready");
       setInterimText("");
-      onTranscriptReady(text.trim());
-    } catch {
+    } catch (err) {
       liveRef.current = null;
-      setErrorMsg(copy.genericError);
+      if (err instanceof RequestTimeoutError) {
+        setErrorMsg(copy.networkTimeoutError);
+      } else if (err instanceof Error && err.message === "transcription_failed") {
+        setErrorMsg(copy.transcriptionFailed);
+      } else {
+        setErrorMsg(copy.genericError);
+      }
       setPhase("error");
     }
   }
@@ -148,29 +189,51 @@ export function VoiceRecorderButton({
     liveRef.current = null;
     livePromiseRef.current = null;
     setAudioLevel(0);
+    setElapsedSeconds(0);
     setInterimText("");
     setErrorMsg(null);
     setPhase("ready");
   }
 
-  function handleTypedSubmit(e: React.FormEvent) {
+  async function handleTypedSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!typedText.trim() || disabled || phase === "processing") return;
     const clean = typedText.trim();
-    setTypedText("");
-    onTranscriptReady(clean);
+    if (!clean || disabled || phase === "processing") return;
+    try {
+      await onTranscriptReady(clean);
+      setTypedText("");
+    } catch {
+      // Preserve typed text so patient does not lose edits on network failure
+    }
   }
 
   const barMultipliers = [0.45, 0.8, 1.0, 0.72, 0.4];
+  const busy = disabled || phase === "processing" || phase === "requesting";
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
-        <div className="text-sm font-medium text-[var(--brand-primary)]">
+        <div className="text-sm font-medium text-[var(--brand-primary)] flex items-center gap-2">
           {phase === "ready" && copy.micReady}
-          {phase === "listening" && copy.micListening}
+          {phase === "requesting" && copy.micRequesting}
+          {phase === "listening" && (
+            <>
+              <span>{copy.micListening}</span>
+              <span className="font-mono-id rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-2 py-0.5 text-xs text-[var(--text-primary)]">
+                {formatDuration(elapsedSeconds)}
+              </span>
+            </>
+          )}
           {phase === "processing" && copy.micProcessing}
-          {phase === "error" && copy.retryRecording}
+          {phase === "success" && (
+            <span className="inline-flex items-center gap-1.5 text-[var(--pine-ink)]">
+              <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              {copy.micSuccessCaptured}
+            </span>
+          )}
+          {phase === "error" && (
+            <span className="text-[var(--status-uncertain-ink)]">{copy.retryRecording}</span>
+          )}
         </div>
 
         {phase === "listening" ? (
@@ -196,9 +259,13 @@ export function VoiceRecorderButton({
               })}
             </div>
           </div>
-        ) : phase === "processing" ? (
+        ) : phase === "processing" || phase === "requesting" ? (
           <div className="h-20 w-20 rounded-full bg-[var(--brand-primary)] text-white flex items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+          </div>
+        ) : phase === "success" ? (
+          <div className="h-20 w-20 rounded-full bg-[var(--pine-primary)] text-white flex items-center justify-center">
+            <CheckCircle2 className="h-9 w-9" strokeWidth={1.5} aria-hidden="true" />
           </div>
         ) : (
           <button
@@ -235,6 +302,7 @@ export function VoiceRecorderButton({
           {phase === "error" && (
             <button
               type="button"
+              disabled={disabled}
               onClick={handleStart}
               className="min-h-[44px] rounded-[10px] bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--brand-primary-hover)] flex items-center gap-2 cursor-pointer transition-colors"
             >
@@ -251,7 +319,10 @@ export function VoiceRecorderButton({
             </p>
           )}
           {errorMsg && (
-            <p role="alert" className="rounded-lg bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-4 py-3 text-sm text-[var(--status-uncertain-ink)]">
+            <p
+              role="alert"
+              className="rounded-lg bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-4 py-3 text-sm text-[var(--status-uncertain-ink)]"
+            >
               {errorMsg}
             </p>
           )}
@@ -273,7 +344,7 @@ export function VoiceRecorderButton({
           />
           <button
             type="submit"
-            disabled={!typedText.trim() || disabled || phase === "processing"}
+            disabled={!typedText.trim() || busy}
             className="min-h-[44px] shrink-0 rounded-[10px] border border-[var(--brand-primary)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-tint)] disabled:opacity-40 cursor-pointer transition-colors"
           >
             {copy.submitTextButton}
@@ -290,7 +361,7 @@ export function VoiceRecorderButton({
                 <button
                   key={sample.label}
                   type="button"
-                  disabled={disabled || phase === "processing"}
+                  disabled={busy}
                   onClick={() => setTypedText(sample.text)}
                   className="min-h-[34px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--brand-tint-border)] hover:bg-[var(--brand-tint)] hover:text-[var(--brand-accent-ink)] transition-colors cursor-pointer"
                 >
