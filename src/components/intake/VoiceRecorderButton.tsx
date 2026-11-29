@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, RotateCcw, Square, X } from "lucide-react";
 import type { PatientLanguage } from "@/lib/clinical/types";
 import type { PatientCopy } from "@/lib/i18n/patient";
@@ -29,30 +29,61 @@ export function VoiceRecorderButton({
 
   const recorderRef = useRef<BrowserPcmRecorder | null>(null);
   const liveRef = useRef<LiveTranscribeHandle | null>(null);
+  const livePromiseRef = useRef<Promise<LiveTranscribeHandle> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      recorderRef.current?.cancel();
+      liveRef.current?.cancel();
+      recorderRef.current = null;
+      liveRef.current = null;
+    };
+  }, []);
 
   async function handleStart() {
     setErrorMsg(null);
     setInterimText("");
     setPhase("listening");
 
+    // Capture mic & create AudioContext inside direct click gesture (Safari iOS requirement + avoids wasting Live tokens on mic denial)
+    const pendingChunks: Int16Array[] = [];
+    const recorder = new BrowserPcmRecorder();
+    recorderRef.current = recorder;
+
     try {
-      const liveHandle = await startLiveTranscribeSession({
+      await recorder.start((pcmChunk) => {
+        if (liveRef.current) {
+          liveRef.current.sendPcmChunk(pcmChunk);
+        } else {
+          pendingChunks.push(pcmChunk);
+        }
+      });
+
+      const livePromise = startLiveTranscribeSession({
         language,
         onInterim: (t) => setInterimText(t),
         onFinalChunk: (t) => setInterimText(t),
       });
-      liveRef.current = liveHandle;
+      livePromiseRef.current = livePromise;
+      const liveHandle = await livePromise;
 
-      const recorder = new BrowserPcmRecorder();
-      recorderRef.current = recorder;
-      await recorder.start((pcmChunk) => {
-        liveHandle.sendPcmChunk(pcmChunk);
-      });
+      // Guard if user already cancelled/stopped while token/WS was connecting
+      if (recorderRef.current !== recorder) {
+        liveHandle.cancel();
+        return;
+      }
+
+      liveRef.current = liveHandle;
+      for (const chunk of pendingChunks) {
+        liveHandle.sendPcmChunk(chunk);
+      }
+      pendingChunks.length = 0;
     } catch (err) {
       recorderRef.current?.cancel();
       liveRef.current?.cancel();
       recorderRef.current = null;
       liveRef.current = null;
+      livePromiseRef.current = null;
       const isDenied =
         err instanceof DOMException &&
         (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
@@ -67,8 +98,18 @@ export function VoiceRecorderButton({
     const result = recorderRef.current.stop();
     recorderRef.current = null;
 
+    let liveHandle = liveRef.current;
+    if (!liveHandle && livePromiseRef.current) {
+      try {
+        liveHandle = await livePromiseRef.current;
+      } catch {
+        liveHandle = null;
+      }
+    }
+    livePromiseRef.current = null;
+
     if (result.isTooQuietOrShort) {
-      liveRef.current?.cancel();
+      liveHandle?.cancel();
       liveRef.current = null;
       setErrorMsg(copy.micTooShort);
       setPhase("error");
@@ -76,7 +117,9 @@ export function VoiceRecorderButton({
     }
 
     try {
-      const text = await liveRef.current!.finish(result.wavBytes);
+      const text = liveHandle
+        ? await liveHandle.finish(result.wavBytes)
+        : "";
       liveRef.current = null;
       if (!text.trim()) {
         setErrorMsg(copy.micTooShort);
@@ -98,6 +141,7 @@ export function VoiceRecorderButton({
     liveRef.current?.cancel();
     recorderRef.current = null;
     liveRef.current = null;
+    livePromiseRef.current = null;
     setInterimText("");
     setErrorMsg(null);
     setPhase("ready");

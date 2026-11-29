@@ -118,6 +118,7 @@ export interface ConsultationRecord {
   uncertain_segments: UncertainSegment[];
   emergency_flag_detected: boolean;
   structured_summary: StructuredSummary;
+  patient_summary: LocalizedSummary | null;
   translated_summaries: Partial<Record<DoctorLanguage, LocalizedSummary>>;
   idempotency_key: string | null;
   patient_confirmed: boolean;

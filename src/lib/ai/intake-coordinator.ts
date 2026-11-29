@@ -30,7 +30,7 @@ export async function recomputeAndPersistIntake(
     uncertainSegments: analysis.uncertainSegments,
     emergencyFlagDetected: analysis.emergencyRedFlag,
     structuredSummary: analysis.structuredSummary,
-    localizedSummary: analysis.localizedPatientSummary,
+    patientSummary: analysis.localizedPatientSummary,
   });
 
   let nextQuestion: FormattedNextQuestion | null = null;

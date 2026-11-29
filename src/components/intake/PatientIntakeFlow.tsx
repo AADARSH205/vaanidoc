@@ -102,6 +102,7 @@ export function PatientIntakeFlow({
         uncertain_segments: [],
         emergency_flag_detected: false,
         structured_summary: {} as ConsultationDetail["structured_summary"],
+        patient_summary: null,
         translated_summaries: {},
         idempotency_key: null,
         patient_confirmed: false,
@@ -183,16 +184,21 @@ export function PatientIntakeFlow({
   }
 
   async function handleResetSession() {
-    await fetch("/api/consultations/reset", { method: "POST" });
-    setDetail(null);
-    setNextQuestion(null);
-    setConsentChecked(false);
-    setSubmittedCode(null);
-    setError(null);
-    if (typeof window !== "undefined") {
-      window.history.replaceState({}, "", "/intake");
+    try {
+      await fetch("/api/consultations/reset", { method: "POST" });
+    } catch {
+      // Kiosk reset must clear local patient state even if network fails
+    } finally {
+      setDetail(null);
+      setNextQuestion(null);
+      setConsentChecked(false);
+      setSubmittedCode(null);
+      setError(null);
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", "/intake");
+      }
+      setStep("language");
     }
-    setStep("language");
   }
 
   function handleConfirmedReceipt(code: string) {
@@ -412,6 +418,7 @@ export function PatientIntakeFlow({
             </div>
 
             <VoiceRecorderButton
+              key={nextQuestion.id}
               language={language}
               copy={copy}
               disabled={submitting}

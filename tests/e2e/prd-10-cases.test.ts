@@ -70,7 +70,7 @@ describe("PRD Section 15 — 10 Representative Validation Cases", () => {
     const data = await res.json();
     expect(res.status).toBe(200);
     expect(data.detail.original_transcript).toBe("मुझे दो दिन से सूखी खाँसी और सिर में भारीपन है।");
-    expect(data.detail.translated_summaries.hi?.narrative).toContain("सूखी खाँसी");
+    expect(data.detail.patient_summary?.narrative).toContain("सूखी खाँसी");
   });
 
   it("Case 3: Accented/rapid brief speech triggers uncertainty note rather than guessing", async () => {

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const tokenPayload = await mintLiveTranscribeToken();
+    const tokenPayload = await mintLiveTranscribeToken(draft.patient_language);
     return NextResponse.json(tokenPayload);
   } catch (err) {
     return handleRouteError(err);

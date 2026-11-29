@@ -34,6 +34,7 @@ create table if not exists public.consultations (
   uncertain_segments jsonb not null default '[]'::jsonb,
   emergency_flag_detected boolean not null default false,
   structured_summary jsonb not null default '{}'::jsonb,
+  patient_summary jsonb,
   translated_summaries jsonb not null default '{}'::jsonb,
   idempotency_key text unique,
   patient_confirmed boolean not null default false,

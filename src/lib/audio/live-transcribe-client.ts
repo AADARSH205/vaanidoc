@@ -28,6 +28,7 @@ export async function startLiveTranscribeSession(opts: {
 
   let collectedFinal = "";
   let liveFailed = false;
+  let clientClosed = false;
   let session: Session | null = null;
 
   if (!tokenPayload.demoMode && tokenPayload.token) {
@@ -70,7 +71,9 @@ export async function startLiveTranscribeSession(opts: {
             liveFailed = true;
           },
           onclose: () => {
-            // Normal close or fallback check happens in finish()
+            if (!clientClosed) {
+              liveFailed = true;
+            }
           },
         },
       });
@@ -100,12 +103,13 @@ export async function startLiveTranscribeSession(opts: {
         try {
           session.sendRealtimeInput({ audioStreamEnd: true });
           await new Promise((r) => setTimeout(r, 450));
+          clientClosed = true;
           session.close();
-          if (collectedFinal.trim()) {
+          if (!liveFailed && collectedFinal.trim()) {
             return collectedFinal.trim();
           }
         } catch {
-          // Fall through to unary transcription fallback
+          liveFailed = true;
         }
       }
 
@@ -126,6 +130,7 @@ export async function startLiveTranscribeSession(opts: {
     },
 
     cancel() {
+      clientClosed = true;
       try {
         session?.close();
       } catch {

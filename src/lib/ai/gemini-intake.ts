@@ -1,9 +1,10 @@
-import { GoogleGenAI } from "@google/genai";
+import { AudioTranscriptionConfigMode, GoogleGenAI, Modality } from "@google/genai";
 import { APPROVED_QUESTION_IDS, QUESTION_BANK } from "@/lib/clinical/question-bank";
 import { getRuntimeMode } from "@/lib/env";
 import {
   IntakeAnalysisOutputSchema,
   buildLocalizedSummaryFromStructured,
+  inferStatusFromAnswerText,
   normalizeStructuredSummary,
   sanitizeAnalysisResult,
   stripDiagnosticOrPrescriptiveSentences,
@@ -57,7 +58,9 @@ function getGeminiClient(apiVersion?: "v1alpha" | "v1beta"): GoogleGenAI {
   });
 }
 
-export async function mintLiveTranscribeToken(): Promise<{
+export async function mintLiveTranscribeToken(
+  patientLanguage: PatientLanguage = "mr"
+): Promise<{
   demoMode: boolean;
   token: string | null;
   expiresAt: string;
@@ -75,13 +78,23 @@ export async function mintLiveTranscribeToken(): Promise<{
 
   const ai = getGeminiClient("v1alpha");
   const newSessionExpireTime = new Date(Date.now() + 2 * 60_000).toISOString();
+  const langCode = patientLanguage === "mr" ? "mr-IN" : "hi-IN";
+
   const token = await ai.authTokens.create({
     config: {
       expireTime: expiresAt,
       newSessionExpireTime,
       uses: 1,
+      lockAdditionalFields: [],
       liveConnectConstraints: {
         model: "gemini-3.5-transcribe-live",
+        config: {
+          responseModalities: [Modality.TEXT],
+          inputAudioTranscription: {
+            languageCodes: [langCode],
+            mode: AudioTranscriptionConfigMode.VERBATIM,
+          },
+        },
       },
     },
   });
@@ -142,15 +155,7 @@ export async function transcribeAudioFallback(
 
 function inferStatusFromAnswer(answer: AnswerTurnInput): FieldStatus {
   if (answer.answerStatus) return answer.answerStatus;
-  const t = answer.answerText.trim().toLowerCase();
-  if (!t) return "not_reported";
-  if (/^(नाही|नहीं|no|none|nothing)$/i.test(t) || /अॅलर्जी नाही|एलर्जी नहीं|दवाई नहीं|गोळी नाही/i.test(t)) {
-    return "no";
-  }
-  if (/माहित नाही|पता नहीं|मालूम नहीं|don't know|not sure/i.test(t)) {
-    return "unknown";
-  }
-  return "reported";
+  return inferStatusFromAnswerText(answer.answerText);
 }
 
 function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResult {
@@ -158,6 +163,7 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
   const emergencyRedFlag = detectEmergencyPhrase(combined);
   const answeredIds = input.answers.map((a) => a.questionId);
   const rawFields: Record<string, TriStateField> = {};
+  const patientOverrides: Partial<Record<QuestionId, string | null>> = {};
   const uncertainSegments: UncertainSegment[] = [];
 
   if (input.transcript.trim()) {
@@ -171,6 +177,7 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
       uncertain: looksVague,
       uncertainty_note: looksVague ? "Brief or vague initial symptom description." : null,
     };
+    patientOverrides.main_concern = t;
     if (looksVague) {
       uncertainSegments.push({
         text: t,
@@ -181,12 +188,13 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
     if (/दिवस|दिन|day|days|आठवडा|हफ्ते|काल|कल|सकाळ|सुबह/i.test(t)) {
       rawFields.duration = {
         status: "reported",
-        value: "Patient mentioned onset/duration in initial complaint",
+        value: "Duration mentioned in initial complaint",
         source_ref: "initial_transcript",
         source_quote: t,
         uncertain: false,
         uncertainty_note: null,
       };
+      patientOverrides.duration = t;
     }
     if (/घशा|गले|throat|छाती|सीने|chest|डोक|सिर|head|पोट|पेट|stomach/i.test(t)) {
       rawFields.symptom_location = {
@@ -197,6 +205,7 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
         uncertain: false,
         uncertainty_note: null,
       };
+      patientOverrides.symptom_location = t;
     }
   }
 
@@ -211,6 +220,9 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
       uncertain,
       uncertainty_note: uncertain ? "Patient indicated uncertainty or unknown detail." : null,
     };
+    if (status === "reported") {
+      patientOverrides[ans.questionId] = ans.answerText.trim();
+    }
     if (uncertain) {
       uncertainSegments.push({
         text: ans.answerText,
@@ -258,7 +270,8 @@ function runDeterministicDemoAnalysis(input: AnalyzeTurnInput): AnalyzeTurnResul
       next_question_id: nextQuestionId,
     },
     answeredIds,
-    input.patientLanguage
+    input.patientLanguage,
+    patientOverrides
   );
 }
 
@@ -397,9 +410,8 @@ export async function translateDoctorSummary(
   return localized;
 }
 
-function createSilentPcmWav(durationMs = 600, sampleRate = 24000): Uint8Array {
-  const numSamples = Math.floor((sampleRate * durationMs) / 1000);
-  const dataBytes = numSamples * 2;
+function wrapPcmWithWavHeader(pcmBytes: Uint8Array, sampleRate = 24000): Uint8Array {
+  const dataBytes = pcmBytes.byteLength;
   const buffer = new ArrayBuffer(44 + dataBytes);
   const view = new DataView(buffer);
 
@@ -420,8 +432,22 @@ function createSilentPcmWav(durationMs = 600, sampleRate = 24000): Uint8Array {
   view.setUint16(34, 16, true);
   writeAscii(36, "data");
   view.setUint32(40, dataBytes, true);
+  new Uint8Array(buffer, 44).set(pcmBytes);
 
   return new Uint8Array(buffer);
+}
+
+function createSilentPcmWav(durationMs = 600, sampleRate = 24000): Uint8Array {
+  const numSamples = Math.floor((sampleRate * durationMs) / 1000);
+  return wrapPcmWithWavHeader(new Uint8Array(numSamples * 2), sampleRate);
+}
+
+function hasRiffWaveHeader(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 12) return false;
+  return (
+    String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF" &&
+    String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === "WAVE"
+  );
 }
 
 export async function synthesizeSummarySpeech(
@@ -458,8 +484,15 @@ export async function synthesizeSummarySpeech(
     throw new Error("TTS response did not include audio bytes.");
   }
 
+  const rawBytes = new Uint8Array(Buffer.from(audioPart.inlineData.data, "base64"));
+  if (hasRiffWaveHeader(rawBytes)) {
+    return { wavBuffer: rawBytes, mimeType: "audio/wav" };
+  }
+
+  const rateMatch = /rate=(\d+)/i.exec(audioPart.inlineData.mimeType ?? "");
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
   return {
-    wavBuffer: new Uint8Array(Buffer.from(audioPart.inlineData.data, "base64")),
+    wavBuffer: wrapPcmWithWavHeader(rawBytes, Number.isFinite(sampleRate) ? sampleRate : 24000),
     mimeType: "audio/wav",
   };
 }

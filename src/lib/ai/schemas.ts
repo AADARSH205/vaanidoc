@@ -2,6 +2,7 @@ import { z } from "zod";
 import { APPROVED_QUESTION_IDS, QUESTION_BANK } from "@/lib/clinical/question-bank";
 import type {
   DoctorLanguage,
+  FieldStatus,
   LocalizedSummary,
   PatientLanguage,
   QuestionId,
@@ -9,6 +10,21 @@ import type {
   TriStateField,
   UncertainSegment,
 } from "@/lib/clinical/types";
+
+export function inferStatusFromAnswerText(text: string): FieldStatus {
+  const t = text.trim().toLowerCase();
+  if (!t) return "not_reported";
+  if (
+    /^(नाही|नहीं|no|none|nothing)$/i.test(t) ||
+    /अॅलर्जी नाही|एलर्जी नहीं|दवाई नहीं|गोळी नाही|औषध नाही/i.test(t)
+  ) {
+    return "no";
+  }
+  if (/माहित नाही|पता नहीं|मालूम नहीं|don't know|not sure/i.test(t)) {
+    return "unknown";
+  }
+  return "reported";
+}
 
 export const FieldStatusSchema = z.enum(["reported", "no", "unknown", "not_reported"]);
 
@@ -98,7 +114,8 @@ export interface SanitizedAnalysisResult {
 export function buildLocalizedSummaryFromStructured(
   summary: StructuredSummary,
   narrative: string,
-  lang: DoctorLanguage
+  lang: DoctorLanguage,
+  localizedFieldOverrides?: Partial<Record<QuestionId, string | null>>
 ): LocalizedSummary {
   const statusTexts: Record<DoctorLanguage, Record<TriStateField["status"], string>> = {
     en: {
@@ -131,10 +148,13 @@ export function buildLocalizedSummaryFromStructured(
   for (const id of APPROVED_QUESTION_IDS) {
     const f = summary[id];
     const label = QUESTION_BANK[id].topicLabel[lang];
+    const overrideVal = localizedFieldOverrides?.[id];
+    const reportedVal =
+      overrideVal && overrideVal.trim() ? overrideVal.trim() : f.value;
     fields[id] = {
       label,
       status: f.status,
-      value: f.status === "reported" ? f.value : statusTexts[lang][f.status],
+      value: f.status === "reported" ? reportedVal : statusTexts[lang][f.status],
       source_ref: f.source_ref,
       source_quote: f.source_quote,
       uncertain: f.uncertain,
@@ -154,7 +174,8 @@ export function buildLocalizedSummaryFromStructured(
 export function sanitizeAnalysisResult(
   raw: RawIntakeAnalysisOutput,
   answeredIds: QuestionId[],
-  patientLanguage: PatientLanguage
+  patientLanguage: PatientLanguage,
+  patientFieldOverrides?: Partial<Record<QuestionId, string | null>>
 ): SanitizedAnalysisResult {
   const structuredSummary = normalizeStructuredSummary(raw.structured_fields);
   const answeredSet = new Set<QuestionId>(answeredIds);
@@ -179,6 +200,15 @@ export function sanitizeAnalysisResult(
   const safeEnglish = stripDiagnosticOrPrescriptiveSentences(raw.english_translation);
   const safePatientNarrative = stripDiagnosticOrPrescriptiveSentences(raw.patient_language_summary);
 
+  const fallbackOverrides: Partial<Record<QuestionId, string | null>> = {};
+  for (const id of APPROVED_QUESTION_IDS) {
+    const f = structuredSummary[id];
+    if (f.status === "reported") {
+      fallbackOverrides[id] =
+        patientFieldOverrides?.[id] ?? f.source_quote ?? f.value;
+    }
+  }
+
   return {
     englishTranslation: safeEnglish,
     uncertainSegments: raw.uncertain_segments,
@@ -188,7 +218,8 @@ export function sanitizeAnalysisResult(
     localizedPatientSummary: buildLocalizedSummaryFromStructured(
       structuredSummary,
       safePatientNarrative,
-      patientLanguage
+      patientLanguage,
+      fallbackOverrides
     ),
   };
 }

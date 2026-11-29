@@ -134,6 +134,53 @@ describe("doctor portal API routes", () => {
 
     const demoRepo = getIntakeRepository() as InMemoryDemoRepository;
     expect(demoRepo.auditLogs.some((l) => l.action === "doctor_viewed_consultation")).toBe(true);
+
+    // Same-language doctor (Marathi doctor reading Marathi patient consultation) must NOT reuse patient confirmation cache
+    const marathiPrefRes = await doctorPrefsPatch(
+      new NextRequest("http://localhost/api/doctor/preferences", {
+        method: "PATCH",
+        headers: { cookie },
+        body: JSON.stringify({ preferredLanguage: "mr" }),
+      })
+    );
+    expect(marathiPrefRes.status).toBe(200);
+
+    const mrDetailRes = await doctorDetailGet(
+      new NextRequest(`http://localhost/api/doctor/consultations/${sampleId}`, {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ id: sampleId }) }
+    );
+    const mrBody = await mrDetailRes.json();
+    expect(mrBody.preferredSummary.language).toBe("mr");
+    expect(mrBody.detail.translated_summaries.mr).toBeTruthy();
+
+    // Also verify a freshly submitted Marathi consultation keeps patient_summary separate from translated_summaries
+    const tok = hashSessionToken(generateRawToken());
+    const fresh = await getIntakeRepository().createDraftConsultation({
+      clinicId: "default-clinic",
+      patientLanguage: "mr",
+      consentGiven: true,
+      sessionTokenHash: tok,
+    });
+    await getIntakeRepository().saveInitialTranscript(fresh.id, tok, "तीन दिवसांपासून ताप आहे");
+    const { recomputeAndPersistIntake } = await import("@/lib/ai/intake-coordinator");
+    const savedDraft = await getIntakeRepository().findByIdForPatient(fresh.id, tok);
+    await recomputeAndPersistIntake(getIntakeRepository(), savedDraft, tok);
+    await getIntakeRepository().confirmConsultation(fresh.id, tok, "k-sep-1");
+
+    const preDoctorRead = await getIntakeRepository().getConsultationDetailForDoctor(fresh.id, "default-clinic");
+    expect(preDoctorRead?.patient_summary?.language).toBe("mr");
+    expect(preDoctorRead?.translated_summaries.mr).toBeUndefined();
+
+    const freshDocRead = await doctorDetailGet(
+      new NextRequest(`http://localhost/api/doctor/consultations/${fresh.id}`, {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ id: fresh.id }) }
+    );
+    const freshDocJson = await freshDocRead.json();
+    expect(freshDocJson.detail.translated_summaries.mr).toBeTruthy();
   });
 
   it("adds independent clinical notes and marks consultation reviewed without altering patient words", async () => {

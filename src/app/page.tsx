@@ -3,6 +3,8 @@ import { ArrowRight, Mic, ShieldCheck, Stethoscope } from "lucide-react";
 import { getRuntimeMode } from "@/lib/env";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 
+export const dynamic = "force-dynamic";
+
 export default function HomePage() {
   const { isDemoMode } = getRuntimeMode();
 

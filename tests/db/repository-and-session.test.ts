@@ -79,14 +79,17 @@ describe("patient session & repository invariants", () => {
       editSource: "voice",
     });
 
-    const detail = await repo.getConsultationDetailForDoctor(draft.id, "default-clinic");
-    expect(detail?.original_transcript).toBe("तीन दिवसांपासून ताप आणि डोकेदुखी आहे.");
-    expect(detail?.edited_transcript).toBe("चार दिवसांपासून ताप आणि घशात दुखत आहे.");
-    expect(detail?.answers[0]?.original_answer).toBe("तीन दिवसांपासून");
-    expect(detail?.answers[0]?.edited_answer).toBe("चार दिवसांपासून");
-    expect(detail?.corrections).toHaveLength(2);
-    expect(detail?.corrections[0]?.previous_text).toBe("तीन दिवसांपासून ताप आणि डोकेदुखी आहे.");
-    expect(detail?.corrections[1]?.edit_source).toBe("voice");
+    const detail = await repo.findByIdForPatient(draft.id, tokenHash);
+    expect(detail.original_transcript).toBe("तीन दिवसांपासून ताप आणि डोकेदुखी आहे.");
+    expect(detail.edited_transcript).toBe("चार दिवसांपासून ताप आणि घशात दुखत आहे.");
+    expect(detail.answers[0]?.original_answer).toBe("तीन दिवसांपासून");
+    expect(detail.answers[0]?.edited_answer).toBe("चार दिवसांपासून");
+    expect(detail.corrections).toHaveLength(2);
+    expect(detail.corrections[0]?.previous_text).toBe("तीन दिवसांपासून ताप आणि डोकेदुखी आहे.");
+    expect(detail.corrections[1]?.edit_source).toBe("voice");
+
+    // Doctors must NEVER see unconfirmed drafts in Demo Mode either
+    expect(await repo.getConsultationDetailForDoctor(draft.id, "default-clinic")).toBeNull();
   });
 
   it("enforces idempotent confirmation and locks post-submit edits", async () => {

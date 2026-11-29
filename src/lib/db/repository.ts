@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
+import { inferStatusFromAnswerText } from "@/lib/ai/schemas";
 import { createConsultationCode } from "@/lib/auth/patient-session";
 import { getRuntimeMode } from "@/lib/env";
 import { createSupabaseServiceClient } from "@/lib/db/supabase-server";
@@ -90,7 +91,14 @@ export interface SummaryUpdateInput {
   uncertainSegments: UncertainSegment[];
   emergencyFlagDetected: boolean;
   structuredSummary: StructuredSummary;
-  localizedSummary?: LocalizedSummary;
+  patientSummary?: LocalizedSummary;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function sanitizePostgrestIlikeTerm(raw: string): string {
+  const cleaned = raw.trim().replace(/[(),\\"\*%_]/g, " ").replace(/\s+/g, " ").trim();
+  return `"%${cleaned}%"`;
 }
 
 export interface ConfirmReceipt {
@@ -226,6 +234,7 @@ export class InMemoryDemoRepository implements IntakeRepository {
       ],
       emergency_flag_detected: false,
       structured_summary: summary,
+      patient_summary: null,
       translated_summaries: {},
       idempotency_key: "demo-seed-key",
       patient_confirmed: true,
@@ -312,6 +321,7 @@ export class InMemoryDemoRepository implements IntakeRepository {
       uncertain_segments: [],
       emergency_flag_detected: false,
       structured_summary: createEmptyStructuredSummary(),
+      patient_summary: null,
       translated_summaries: {},
       idempotency_key: null,
       patient_confirmed: false,
@@ -448,7 +458,7 @@ export class InMemoryDemoRepository implements IntakeRepository {
       list[idx] = {
         ...list[idx],
         edited_answer: correction.newText,
-        answer_status: correction.newText.trim() ? "reported" : "not_reported",
+        answer_status: inferStatusFromAnswerText(correction.newText),
         updated_at: now,
       };
       this.answers.set(id, list);
@@ -479,11 +489,8 @@ export class InMemoryDemoRepository implements IntakeRepository {
     c.uncertain_segments = update.uncertainSegments;
     c.emergency_flag_detected = update.emergencyFlagDetected;
     c.structured_summary = update.structuredSummary;
-    if (update.localizedSummary) {
-      c.translated_summaries = {
-        ...c.translated_summaries,
-        [update.localizedSummary.language]: update.localizedSummary,
-      };
+    if (update.patientSummary) {
+      c.patient_summary = update.patientSummary;
     }
     c.updated_at = new Date().toISOString();
     return this.assembleDetail(c);
@@ -560,10 +567,7 @@ export class InMemoryDemoRepository implements IntakeRepository {
     clinicId: string
   ): Promise<ConsultationDetail | null> {
     const c = this.consultations.get(id);
-    if (!c || c.clinic_id !== clinicId) return null;
-    if (c.status === "draft" && !c.original_transcript && (this.answers.get(id)?.length ?? 0) === 0) {
-      return null;
-    }
+    if (!c || c.clinic_id !== clinicId || c.status === "draft") return null;
     return this.assembleDetail(c);
   }
 
@@ -642,6 +646,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
   }
 
   private async loadDetail(id: string): Promise<ConsultationDetail> {
+    if (!UUID_REGEX.test(id)) throw new NotFoundError();
     const client = this.db();
     const { data: consultation, error } = await client
       .from("consultations")
@@ -651,7 +656,11 @@ export class SupabaseIntakeRepository implements IntakeRepository {
 
     if (error || !consultation) throw new NotFoundError();
 
-    const [{ data: answers }, { data: corrections }, { data: notes }] = await Promise.all([
+    const [
+      { data: answers, error: answersErr },
+      { data: corrections, error: correctionsErr },
+      { data: notes, error: notesErr },
+    ] = await Promise.all([
       client
         .from("consultation_answers")
         .select("*")
@@ -668,6 +677,12 @@ export class SupabaseIntakeRepository implements IntakeRepository {
         .eq("consultation_id", id)
         .order("created_at", { ascending: true }),
     ]);
+
+    if (answersErr || correctionsErr || notesErr) {
+      throw new Error(
+        `Failed loading consultation detail: ${answersErr?.message || correctionsErr?.message || notesErr?.message}`
+      );
+    }
 
     const mappedNotes: DoctorNoteRecord[] = (notes ?? []).map((n) => ({
       id: n.id,
@@ -717,7 +732,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
   }
 
   async findDraftByTokenHash(tokenHash: string): Promise<ConsultationDetail | null> {
-    const { data } = await this.db()
+    const { data, error } = await this.db()
       .from("consultations")
       .select("id")
       .eq("session_token_hash", tokenHash)
@@ -726,6 +741,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
       .limit(1)
       .maybeSingle();
 
+    if (error) throw new Error(`Failed querying active draft: ${error.message}`);
     if (!data?.id) return null;
     return this.loadDetail(data.id);
   }
@@ -819,22 +835,24 @@ export class SupabaseIntakeRepository implements IntakeRepository {
       if (!detail.original_transcript) {
         patch.original_transcript = previousText;
       }
-      await client.from("consultations").update(patch).eq("id", id);
+      const { error: updErr } = await client.from("consultations").update(patch).eq("id", id);
+      if (updErr) throw new Error(`Failed updating corrected transcript: ${updErr.message}`);
     } else {
       const ans = detail.answers.find((a) => a.question_id === correction.targetKey);
       if (!ans) throw new NotFoundError("Answer to correct not found.");
       previousText = ans.edited_answer;
-      await client
+      const { error: ansErr } = await client
         .from("consultation_answers")
         .update({
           edited_answer: correction.newText,
-          answer_status: correction.newText.trim() ? "reported" : "not_reported",
+          answer_status: inferStatusFromAnswerText(correction.newText),
           updated_at: now,
         })
         .eq("id", ans.id);
+      if (ansErr) throw new Error(`Failed updating corrected answer: ${ansErr.message}`);
     }
 
-    await client.from("correction_history").insert({
+    const { error: histErr } = await client.from("correction_history").insert({
       consultation_id: id,
       target_type: correction.targetType,
       target_key: correction.targetKey,
@@ -842,6 +860,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
       new_text: correction.newText,
       edit_source: correction.editSource,
     });
+    if (histErr) throw new Error(`Failed recording correction history: ${histErr.message}`);
 
     return this.loadDetail(id);
   }
@@ -852,12 +871,6 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     update: SummaryUpdateInput
   ): Promise<ConsultationDetail> {
     const detail = await this.assertMutableDraft(id, tokenHash);
-    const nextTranslated = update.localizedSummary
-      ? {
-          ...detail.translated_summaries,
-          [update.localizedSummary.language]: update.localizedSummary,
-        }
-      : detail.translated_summaries;
 
     const { error } = await this.db()
       .from("consultations")
@@ -866,7 +879,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
         uncertain_segments: update.uncertainSegments,
         emergency_flag_detected: update.emergencyFlagDetected,
         structured_summary: update.structuredSummary,
-        translated_summaries: nextTranslated,
+        patient_summary: update.patientSummary ?? detail.patient_summary,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id);
@@ -880,13 +893,15 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     tokenHash: string | null,
     idempotencyKey: string
   ): Promise<ConfirmReceipt> {
+    if (!UUID_REGEX.test(id)) throw new NotFoundError();
     const client = this.db();
-    const { data: existing } = await client
+    const { data: existing, error: lookupErr } = await client
       .from("consultations")
       .select("id, consultation_code, status, session_token_hash, idempotency_key, patient_confirmed_at, updated_at")
       .eq("id", id)
       .maybeSingle();
 
+    if (lookupErr) throw new Error(`Failed checking consultation: ${lookupErr.message}`);
     if (!existing) throw new NotFoundError();
     if (existing.status !== "draft" && existing.idempotency_key === idempotencyKey) {
       return {
@@ -919,11 +934,12 @@ export class SupabaseIntakeRepository implements IntakeRepository {
 
     if (error) throw new Error(`Failed confirming consultation: ${error.message}`);
     if (!updated) {
-      const { data: raceCheck } = await client
+      const { data: raceCheck, error: raceErr } = await client
         .from("consultations")
         .select("id, consultation_code, status, idempotency_key, patient_confirmed_at, updated_at")
         .eq("id", id)
         .single();
+      if (raceErr) throw new Error(`Failed verifying confirmation state: ${raceErr.message}`);
       if (raceCheck?.idempotency_key === idempotencyKey) {
         return {
           consultationId: raceCheck.id,
@@ -963,10 +979,12 @@ export class SupabaseIntakeRepository implements IntakeRepository {
       .order("created_at", { ascending: false });
 
     if (filters?.query?.trim()) {
-      const term = `%${filters.query.trim()}%`;
-      query = query.or(
-        `consultation_code.ilike.${term},english_translation.ilike.${term},edited_transcript.ilike.${term}`
-      );
+      const quoted = sanitizePostgrestIlikeTerm(filters.query);
+      if (quoted !== `"%%"`) {
+        query = query.or(
+          `consultation_code.ilike.${quoted},english_translation.ilike.${quoted},edited_transcript.ilike.${quoted}`
+        );
+      }
     }
 
     const { data, error } = await query;
@@ -978,12 +996,14 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     id: string,
     clinicId: string
   ): Promise<ConsultationDetail | null> {
-    const { data } = await this.db()
+    if (!UUID_REGEX.test(id)) return null;
+    const { data, error } = await this.db()
       .from("consultations")
       .select("id, clinic_id, status")
       .eq("id", id)
       .maybeSingle();
 
+    if (error) throw new Error(`Failed loading doctor consultation: ${error.message}`);
     if (!data || data.clinic_id !== clinicId || data.status === "draft") return null;
     return this.loadDetail(id);
   }
@@ -994,21 +1014,27 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     summary: LocalizedSummary
   ): Promise<void> {
     const client = this.db();
-    const { data } = await client
+    const { data, error: readErr } = await client
       .from("consultations")
       .select("translated_summaries")
       .eq("id", id)
       .single();
+    if (readErr) throw new Error(`Failed reading translated_summaries: ${readErr.message}`);
     const merged = { ...(data?.translated_summaries ?? {}), [lang]: summary };
-    await client.from("consultations").update({ translated_summaries: merged }).eq("id", id);
+    const { error: updErr } = await client
+      .from("consultations")
+      .update({ translated_summaries: merged })
+      .eq("id", id);
+    if (updErr) throw new Error(`Failed caching translated summary: ${updErr.message}`);
   }
 
   async getDoctorProfile(userId: string): Promise<DoctorProfileRecord | null> {
-    const { data } = await this.db()
+    const { data, error } = await this.db()
       .from("doctor_profiles")
       .select("*")
       .eq("user_id", userId)
       .maybeSingle();
+    if (error) throw new Error(`Failed loading doctor profile: ${error.message}`);
     return (data as DoctorProfileRecord | null) ?? null;
   }
 
@@ -1044,7 +1070,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     if (error) throw new Error(`Failed adding note: ${error.message}`);
 
     if (markReviewed) {
-      await client
+      const { error: reviewErr } = await client
         .from("consultations")
         .update({
           status: "reviewed",
@@ -1053,6 +1079,7 @@ export class SupabaseIntakeRepository implements IntakeRepository {
           updated_at: now,
         })
         .eq("id", id);
+      if (reviewErr) throw new Error(`Failed marking consultation reviewed: ${reviewErr.message}`);
     }
 
     await this.appendAuditLog({
@@ -1067,7 +1094,8 @@ export class SupabaseIntakeRepository implements IntakeRepository {
   }
 
   async appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_at">): Promise<void> {
-    await this.db().from("audit_logs").insert(entry);
+    const { error } = await this.db().from("audit_logs").insert(entry);
+    if (error) throw new Error(`Failed writing audit log: ${error.message}`);
   }
 }
 

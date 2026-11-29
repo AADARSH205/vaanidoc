@@ -74,7 +74,7 @@ describe("verification edits, TTS read-back, and idempotent confirmation", () =>
     expect(edited.detail.original_transcript).toBe("तीन दिवसांपासून छातीत खूप दुखत आहे आणि ताप आहे.");
     expect(edited.detail.edited_transcript).toBe("तीन दिवसांपासून घशात दुखत आहे आणि ताप आहे.");
     expect(edited.detail.emergency_flag_detected).toBe(false);
-    expect(edited.detail.translated_summaries.mr?.narrative).toContain("घशात");
+    expect(edited.detail.patient_summary?.narrative).toContain("घशात");
 
     const editAnswerRes = await editPost(
       new NextRequest("http://localhost/api/intake/edit", {
@@ -93,6 +93,43 @@ describe("verification edits, TTS read-back, and idempotent confirmation", () =>
     expect(editedAnswerJson.detail.corrections).toHaveLength(2);
     expect(editedAnswerJson.detail.answers[0].original_answer).toBe("दोन दिवसांपासून");
     expect(editedAnswerJson.detail.answers[0].edited_answer).toBe("तीन दिवसांपासून");
+
+    // Step 5 edit changing a reported answer to "No" / "Unknown" must update answer_status & structured_summary.status
+    await analyzePost(
+      new NextRequest("http://localhost/api/intake/analyze", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({
+          consultationId,
+          answer: {
+            questionId: "allergies",
+            answerText: "पेनिसिलिनची अॅलर्जी आहे",
+            answerStatus: "reported",
+          },
+        }),
+      })
+    );
+
+    const editToNo = await editPost(
+      new NextRequest("http://localhost/api/intake/edit", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({
+          consultationId,
+          targetType: "answer",
+          targetKey: "allergies",
+          newText: "नाही",
+          editSource: "text",
+        }),
+      })
+    );
+    const editToNoJson = await editToNo.json();
+    const allergyAns = editToNoJson.detail.answers.find(
+      (a: { question_id: string }) => a.question_id === "allergies"
+    );
+    expect(allergyAns.answer_status).toBe("no");
+    expect(editToNoJson.detail.structured_summary.allergies.status).toBe("no");
+    expect(editToNoJson.detail.structured_summary.allergies.value).toBeNull();
   });
 
   it("synthesizes audio/wav read-back for an active draft session", async () => {

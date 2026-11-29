@@ -28,7 +28,7 @@ export function ConfirmSubmitStep({
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey] = useState(() => `confirm-${detail.id}-${crypto.randomUUID()}`);
 
-  const localized = detail.translated_summaries[language];
+  const localized = detail.patient_summary;
 
   async function handlePlaySummary() {
     setLoadingTts(true);

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
 
     const detail = await repo.findByIdForPatient(body.consultationId, tokenHash);
     const summaryText =
-      detail.translated_summaries[detail.patient_language]?.narrative ||
+      detail.patient_summary?.narrative ||
       detail.edited_transcript ||
       detail.original_transcript;
 
