@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import type { NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 
 export const PATIENT_SESSION_COOKIE = "vaanidoc_session";
 
@@ -26,6 +26,17 @@ export function createConsultationCode(): string {
 export async function getPatientSessionCookie(): Promise<string | null> {
   const store = await cookies();
   return store.get(PATIENT_SESSION_COOKIE)?.value ?? null;
+}
+
+export function getPatientSessionFromRequest(req: NextRequest): string | null {
+  const fromCookies = req.cookies.get(PATIENT_SESSION_COOKIE)?.value;
+  if (fromCookies) return fromCookies;
+  const header = req.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === PATIENT_SESSION_COOKIE) return decodeURIComponent(rest.join("="));
+  }
+  return null;
 }
 
 export function setPatientSessionCookie(res: NextResponse, rawToken: string): void {
