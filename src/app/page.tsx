@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FileText, Mic } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, Database, Mic, Volume2 } from "lucide-react";
 import { getRuntimeMode } from "@/lib/env";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
@@ -66,42 +66,77 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div id="walkthrough" className="lg:col-span-7">
             <InteractiveIntakePreview />
           </div>
         </section>
 
-        <section className="grid gap-6 sm:grid-cols-3 border-t border-[var(--border-hairline)] pt-10">
-          <div className="space-y-2">
+        <section
+          aria-label="Core capabilities"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 border-t border-[var(--border-hairline)] pt-10"
+        >
+          <Link
+            href="/intake"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2 hover:border-[var(--brand-tint-border)] transition-colors"
+          >
             <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-              <Mic className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              <span>Marathi and Hindi speech</span>
+              <Mic className="h-4 w-4 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>16kHz voice capture</span>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Spoken mixed-language complaints are recorded verbatim in Devanagari without silent rewriting.
+              Browser AudioWorklet records 16kHz PCM and streams live Marathi or Hindi speech with WAV fallback.
             </p>
-          </div>
+          </Link>
 
-          <div className="space-y-2">
+          <Link
+            href="/intake"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2 hover:border-[var(--brand-tint-border)] transition-colors"
+          >
             <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-              <CheckCircle2 className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              <span>Patient checks before submit</span>
+              <Volume2 className="h-4 w-4 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>Intake, TTS readback &amp; confirm</span>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Every edit updates the intake record and keeps the original line intact for the doctor to compare.
+              Step-by-step intake with voice or text corrections, spoken summary playback, and final consent lock.
             </p>
-          </div>
+          </Link>
 
-          <div className="space-y-2">
+          <a
+            href="#walkthrough"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2 hover:border-[var(--brand-tint-border)] transition-colors"
+          >
             <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-              <FileText className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              <span>Intake only, never diagnosis</span>
+              <ClipboardList className="h-4 w-4 text-[var(--pine-primary)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>Clinical UI &amp; walkthrough</span>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Negative and unknown answers stay separate from reported symptoms, with zero automated triage scoring.
+              Interactive sample cases show verbatim transcripts, edits, and English, Hindi, or Marathi doctor summaries.
             </p>
-          </div>
+          </a>
+
+          <Link
+            href="/doctor"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2 hover:border-[var(--brand-tint-border)] transition-colors"
+          >
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+              <Database className="h-4 w-4 text-[var(--pine-primary)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>Supabase clinic queue</span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              Authenticated doctor portal backed by PostgreSQL RLS for searching records and saving clinical notes.
+            </p>
+          </Link>
         </section>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            Built for pre-consultation preparation only. VaaniDoc never diagnoses, prescribes, or performs autonomous triage.
+          </span>
+          <Link href="/doctor/login" className="font-medium text-[var(--brand-primary)] hover:underline">
+            Doctor sign in
+          </Link>
+        </footer>
       </main>
     </div>
   );

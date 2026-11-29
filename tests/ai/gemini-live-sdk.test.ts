@@ -67,6 +67,12 @@ describe("Gemini Live token constraints, TTS PCM wrapping & localized patient su
     });
 
     const { wavBuffer, mimeType } = await synthesizeSummarySpeech("ताप आहे", "mr");
+    const { GoogleGenAI } = await import("@google/genai");
+    expect(GoogleGenAI).toHaveBeenCalledWith(
+      expect.objectContaining({
+        httpOptions: { apiVersion: "v1beta" },
+      })
+    );
     expect(mimeType).toBe("audio/wav");
     expect(wavBuffer.byteLength).toBe(44 + rawPcm.byteLength);
     expect(String.fromCharCode(...wavBuffer.slice(0, 4))).toBe("RIFF");

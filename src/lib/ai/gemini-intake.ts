@@ -124,7 +124,7 @@ export async function transcribeAudioFallback(
     return { transcript: sample, uncertainSegments: [] };
   }
 
-  const ai = getGeminiClient();
+  const ai = getGeminiClient("v1beta");
   const langName = language === "mr" ? "Marathi (Devanagari, allowing English medical/everyday words)" : "Hindi (Devanagari, allowing English medical/everyday words)";
   const response = await ai.models.generateContent({
     model: "gemini-4-hydrogen",
@@ -280,7 +280,7 @@ export async function analyzeIntakeTurn(input: AnalyzeTurnInput): Promise<Analyz
     return runDeterministicDemoAnalysis(input);
   }
 
-  const ai = getGeminiClient();
+  const ai = getGeminiClient("v1beta");
   const answeredIds = input.answers.map((a) => a.questionId);
   const remainingIds = APPROVED_QUESTION_IDS.filter((id) => !answeredIds.includes(id));
 
@@ -369,7 +369,7 @@ export async function translateDoctorSummary(
     return buildLocalizedSummaryFromStructured(normalized, narrative, targetLang);
   }
 
-  const ai = getGeminiClient();
+  const ai = getGeminiClient("v1beta");
   const langNames: Record<DoctorLanguage, string> = {
     en: "English",
     hi: "Hindi (Devanagari)",
@@ -459,7 +459,7 @@ export async function synthesizeSummarySpeech(
     return { wavBuffer: createSilentPcmWav(), mimeType: "audio/wav" };
   }
 
-  const ai = getGeminiClient();
+  const ai = getGeminiClient("v1beta");
   const promptPrefix =
     language === "mr"
       ? "Read this patient summary calmly and clearly in Marathi:"
