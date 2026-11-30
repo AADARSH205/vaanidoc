@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { JUDGE_DEMO_CODE_PREFIX } from "@/lib/db/demo-seed-data";
+import { normalizeEnvValue } from "@/lib/env";
 import { seedClinicConsultations } from "./lib/seed-clinic-consultations";
 
 const JUDGE_CLINIC_ID = "judge-demo-clinic";
@@ -27,8 +28,8 @@ async function seedJudgeDemo() {
     throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
 
-  const email = process.env.JUDGE_DOCTOR_EMAIL?.trim();
-  const password = process.env.JUDGE_DOCTOR_PASSWORD?.trim();
+  const email = normalizeEnvValue(process.env.JUDGE_DOCTOR_EMAIL);
+  const password = normalizeEnvValue(process.env.JUDGE_DOCTOR_PASSWORD);
   if (!email || !password) {
     throw new Error("Set JUDGE_DOCTOR_EMAIL and JUDGE_DOCTOR_PASSWORD before seeding.");
   }
@@ -145,6 +146,8 @@ async function seedJudgeDemo() {
   console.log(`Synthetic consultations seeded: ${seeded}`);
   console.log("Judge login now resolves only to this clinic; the primary queue is untouched.");
 
+  await verifyJudgeSignIn(email, password);
+
   async function findExistingUserId(): Promise<string | null> {
     for (let page = 1; page <= 25; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
@@ -159,6 +162,33 @@ async function seedJudgeDemo() {
     }
     throw new Error("Auth user lookup exceeded 5,000 users; verify the account in Supabase.");
   }
+}
+
+/**
+ * Proves the credentials actually work before a demo depends on them. A seeded user
+ * with an unconfirmed email, a rejected password, or a disabled provider signs in
+ * with an error even though every database row exists.
+ */
+async function verifyJudgeSignIn(email: string, password: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) {
+    console.log("Sign-in verification skipped: NEXT_PUBLIC_SUPABASE_ANON_KEY is not set.");
+    return;
+  }
+
+  const anon = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error } = await anon.auth.signInWithPassword({ email, password });
+  if (error) {
+    throw new Error(
+      `Seeded, but judge sign-in still fails (${error.code ?? error.status ?? "error"}): ${error.message}. ` +
+        "If this deployment reads a different JUDGE_DOCTOR_PASSWORD, update it in Vercel and redeploy."
+    );
+  }
+  await anon.auth.signOut();
+  console.log("Verified: judge sign-in succeeds with these credentials.");
 }
 
 seedJudgeDemo().catch((err) => {

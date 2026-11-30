@@ -19,6 +19,18 @@ export function getRuntimeMode(): RuntimeMode {
   };
 }
 
+/**
+ * Vercel stores a variable exactly as typed, while .env files and `node --env-file`
+ * strip surrounding quotes. Normalizing both sides keeps the seeded judge password
+ * and the deployed judge password comparable.
+ */
+export function normalizeEnvValue(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  const unquoted = trimmed.replace(/^(['"])([\s\S]*)\1$/, "$2").trim();
+  return unquoted || undefined;
+}
+
 export function getDemoDoctorCredentials(): { email: string; password: string } {
   return {
     email: process.env.DEMO_DOCTOR_EMAIL?.trim() || "doctor@vaanidoc.local",
@@ -33,7 +45,7 @@ export function getDemoDoctorCredentials(): { email: string; password: string } 
 export function isJudgeLoginRequested(): boolean {
   return (
     !getRuntimeMode().hasLiveSupabase ||
-    process.env.ENABLE_JUDGE_LOGIN?.trim().toLowerCase() === "true"
+    normalizeEnvValue(process.env.ENABLE_JUDGE_LOGIN)?.toLowerCase() === "true"
   );
 }
 
@@ -50,8 +62,8 @@ export function getJudgeDoctorCredentials(): { email: string; password: string }
   const mode = getRuntimeMode();
   if (!mode.hasLiveSupabase) return getDemoDoctorCredentials();
 
-  const email = process.env.JUDGE_DOCTOR_EMAIL?.trim();
-  const password = process.env.JUDGE_DOCTOR_PASSWORD?.trim();
+  const email = normalizeEnvValue(process.env.JUDGE_DOCTOR_EMAIL);
+  const password = normalizeEnvValue(process.env.JUDGE_DOCTOR_PASSWORD);
   if (!email || !password) return null;
   return { email, password };
 }

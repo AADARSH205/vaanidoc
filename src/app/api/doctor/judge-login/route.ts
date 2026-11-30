@@ -52,9 +52,13 @@ export async function POST(req: NextRequest) {
     const supabase = await createSupabaseServerAuthClient();
     const { data, error } = await supabase.auth.signInWithPassword(credentials);
     if (error || !data.user) {
-      console.error("[Judge Login] Supabase sign-in failed", error?.status ?? "no_user");
+      const code = error?.code ?? "unknown";
+      console.error(
+        "[Judge Login] Supabase sign-in failed",
+        JSON.stringify({ code, status: error?.status ?? null, message: error?.message ?? null })
+      );
       return NextResponse.json(
-        { error: "Judge sign-in failed. Check judge credentials." },
+        { error: judgeSignInHint(code), code },
         { status: 503 }
       );
     }
@@ -71,6 +75,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ profile, demoMode: false });
   } catch (err) {
     return handleRouteError(err);
+  }
+}
+
+/**
+ * Supabase collapses several very different provisioning failures behind 503, and the
+ * operator sees this message during a live demo. Name the actual cause and the fix.
+ * The judge email itself is never echoed, so this reveals provisioning state only.
+ */
+function judgeSignInHint(code: string): string {
+  switch (code) {
+    case "invalid_credentials":
+      return "Judge sign-in failed: Supabase rejected these credentials. The judge account does not exist in this Supabase project, or JUDGE_DOCTOR_PASSWORD differs from the seeded password. Run `npm run seed:judge` against this project.";
+    case "email_not_confirmed":
+      return "Judge sign-in failed: the judge account exists but its email is unconfirmed. Re-run `npm run seed:judge` (it confirms the account), or confirm the user in the Supabase dashboard.";
+    case "user_banned":
+      return "Judge sign-in failed: the judge account is banned in Supabase.";
+    case "over_request_rate_limit":
+    case "over_email_send_rate_limit":
+      return "Judge sign-in failed: Supabase is rate limiting auth requests. Retry in a minute.";
+    default:
+      return "Judge sign-in failed: Supabase auth is unreachable or misconfigured. Check JUDGE_DOCTOR_EMAIL, JUDGE_DOCTOR_PASSWORD, and the Supabase project keys, then redeploy.";
   }
 }
 

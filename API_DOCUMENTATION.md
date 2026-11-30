@@ -201,7 +201,7 @@ Run `npm run seed:judge` first. It creates the isolated `judge-demo-clinic`, a d
 
 - **Auth:** None in Demo Mode. In Live Mode requires `ENABLE_JUDGE_LOGIN=true` and both judge credentials; otherwise `403` (disabled) or `503` (not configured).
 - **Request Body:** none
-- **Responses:** `200 OK`: `{ "profile": { ... }, "demoMode": false }` with session cookies; `403` cross-origin/disabled; `503` judge sign-in failed.
+- **Responses:** `200 OK`: `{ "profile": { ... }, "demoMode": false }` with session cookies; `403` cross-origin/disabled/missing clinic profile; `503` judge sign-in failed, returning `{ "error": "<actionable reason>", "code": "invalid_credentials" | "email_not_confirmed" | ... }`. A `503` with `invalid_credentials` means the judge account is absent from this Supabase project or its password differs — rerun `npm run seed:judge`.
 - **cURL:**
   ```bash
   curl -i -X POST https://<origin>/api/doctor/judge-login
