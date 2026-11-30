@@ -10,8 +10,8 @@ export function BrandMark({ size = "md" }: BrandMarkProps) {
       <img
         src="/logo.png"
         alt="VaaniDoc logo"
-        width={px}
-        height={px}
+        width={64}
+        height={64}
         className="shrink-0"
         loading="eager"
       />
