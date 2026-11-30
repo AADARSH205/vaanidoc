@@ -222,6 +222,68 @@ async function checkJudgeEndpoint(): Promise<void> {
   }
 }
 
+async function checkQueueIsolation(): Promise<void> {
+  // After a judge signs in, the /doctor page should show only JDG- consultations
+  // in judge-demo-clinic. Verify that every visible row has a synthetic/demo code.
+  try {
+    const { res, body } = await getText("/doctor", PAGE_TIMEOUT_MS);
+    if (res.status !== 200) {
+      record(
+        "Queue isolation",
+        "warn",
+        `HTTP ${res.status} for /doctor; cannot verify queue. Judge may not be fully logged in.`
+      );
+      return;
+    }
+
+    // Extract consultation codes from the queue row code displays.
+    // Each row has a <span className="font-mono-id">CODE</span> element.
+    const codeRegex = /font-mono-id[^>]*>([^<&]+)</g;
+    const codes: string[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = codeRegex.exec(body)) !== null) {
+      const code = match[1].trim();
+      if (code && code.length > 0) {
+        codes.push(code);
+      }
+    }
+
+    if (codes.length === 0) {
+      record(
+        "Queue isolation",
+        "fail",
+        "No consultation codes found in /doctor HTML — judge may not be logged in or queue is empty"
+      );
+      return;
+    }
+
+    // Verify every code is a judge synthetic code (JDG- prefix).
+    // The seed creates exactly 6 JDG- consultations; any non-JDG- row means isolation failed.
+    const nonJudge = codes.filter((code) => !code.startsWith("JDG-"));
+    const isIsolated = nonJudge.length === 0 && codes.length > 0;
+
+    if (isIsolated) {
+      const label = codes.length === 1 ? "1 consultation" : `${codes.length} consultations`;
+      record(
+        "Queue isolation",
+        "pass",
+        `All ${label} codes are JDG- (judge-demo-clinic isolated)`
+      );
+    } else {
+      const preview = nonJudge.slice(0, 3).join(", ");
+      const extra = nonJudge.length > 3 ? ` and ${nonJudge.length - 3} more` : "";
+      const detail = `${codes.length} visible code${codes.length === 1 ? "" : "s"} found; ${nonJudge.length} non-JDG-: ${preview}${extra}`;
+      record(
+        "Queue isolation",
+        "fail",
+        detail
+      );
+    }
+  } catch (err) {
+    record("Queue isolation", "fail", describeError(err));
+  }
+}
+
 async function checkAudioRoute(): Promise<void> {
   try {
     const { res, body } = await getText(
@@ -291,6 +353,7 @@ async function main(): Promise<void> {
   await checkPage("judge strip", "/", "Hackathon judges:", "Landing judge strip");
   await checkPage("1-click button", "/doctor/login", "1-click access", "Login judge button");
   await checkJudgeEndpoint();
+  await checkQueueIsolation();
   await checkAudioRoute();
 
   const width = Math.max(...results.map((result) => result.name.length));
