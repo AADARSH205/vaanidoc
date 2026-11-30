@@ -38,6 +38,10 @@ export const metadata: Metadata = {
       "Pre-visit voice intake assistant for outpatient clinics in India supporting Marathi, Hindi, and English.",
     url: "https://vaanidoc-lac.vercel.app/",
     siteName: "VaaniDoc",
+    images: ["/logo.png"],
+  },
+  icons: {
+    icon: "/favicon.svg",
   },
 };
 
