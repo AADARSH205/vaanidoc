@@ -1,6 +1,11 @@
 import { AudioTranscriptionConfigMode, GoogleGenAI, Modality } from "@google/genai";
 import { z } from "zod";
 import { APPROVED_QUESTION_IDS, QUESTION_BANK } from "@/lib/clinical/question-bank";
+import {
+  GEMINI_FAST_MODELS,
+  GEMINI_LIVE_MODEL,
+  GEMINI_TTS_MODELS,
+} from "@/lib/ai/gemini-models";
 import { getRuntimeMode } from "@/lib/env";
 import {
   IntakeAnalysisOutputSchema,
@@ -59,16 +64,8 @@ function getGeminiClient(apiVersion?: "v1alpha" | "v1beta"): GoogleGenAI {
   });
 }
 
-const FAST_MODEL_CHAIN = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-4-hydrogen",
-] as const;
-
-const TTS_MODEL_CHAIN = [
-  "gemini-3.8-flash-tts",
-  "gemini-3.8-flash-lite-tts",
-] as const;
+const FAST_MODEL_CHAIN = GEMINI_FAST_MODELS;
+const TTS_MODEL_CHAIN = GEMINI_TTS_MODELS;
 
 function isTransientModelError(err: unknown): boolean {
   const status = (err as { status?: number } | null)?.status;
@@ -102,7 +99,7 @@ export async function mintLiveTranscribeToken(
   demoMode: boolean;
   token: string | null;
   expiresAt: string;
-  model: "gemini-3.5-transcribe-live";
+  model: typeof GEMINI_LIVE_MODEL;
 }> {
   const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
   if (!getRuntimeMode().hasLiveGemini) {
@@ -110,7 +107,7 @@ export async function mintLiveTranscribeToken(
       demoMode: true,
       token: null,
       expiresAt,
-      model: "gemini-3.5-transcribe-live",
+      model: GEMINI_LIVE_MODEL,
     };
   }
 
@@ -126,7 +123,7 @@ export async function mintLiveTranscribeToken(
       uses: 1,
       lockAdditionalFields: [],
       liveConnectConstraints: {
-        model: "gemini-3.5-transcribe-live",
+        model: GEMINI_LIVE_MODEL,
         config: {
           responseModalities: [Modality.TEXT],
           inputAudioTranscription: {
@@ -146,7 +143,7 @@ export async function mintLiveTranscribeToken(
     demoMode: false,
     token: token.name,
     expiresAt,
-    model: "gemini-3.5-transcribe-live",
+    model: GEMINI_LIVE_MODEL,
   };
 }
 
@@ -344,6 +341,7 @@ export async function analyzeIntakeTurn(input: AnalyzeTurnInput): Promise<Analyz
     "- NEVER diagnose, suggest diseases, prescribe, or recommend treatments.",
     "- NEVER invent facts. Use status 'reported', 'no', 'unknown', or 'not_reported'.",
     "- Set value to null unless status is 'reported'.",
+    "- Never ask a follow-up topic that is already reported, denied ('no'), or unknown; only choose a topic whose status is 'not_reported'.",
     "- Preserve faithful literal meaning in english_translation; flag unclear/ambiguous phrases in uncertain_segments.",
     "- Set emergency_red_flag=true ONLY for explicit acute emergency statements (chest pain/pressure, severe breathing trouble, heavy bleeding, fainting/unresponsive, sudden weakness/slurred speech).",
     `- structured_fields keys MUST use ONLY these exact IDs: [${APPROVED_QUESTION_IDS.join(", ")}].`,

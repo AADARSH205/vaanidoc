@@ -19,19 +19,25 @@ export async function startLiveTranscribeSession(opts: {
   onInterim: (text: string) => void;
   onFinalChunk: (text: string) => void;
 }): Promise<LiveTranscribeHandle> {
-  const tokenRes = await fetchWithTimeout("/api/live/token", {
-    method: "POST",
-    timeoutMs: 10000,
-  });
-  if (!tokenRes.ok) {
-    throw new Error("Could not acquire live transcription token.");
-  }
-
-  const tokenPayload = (await tokenRes.json()) as {
-    demoMode: boolean;
-    token: string | null;
-    model: string;
+  // Token minting must never abort a recording. If it fails (flaky clinic Wi-Fi,
+  // rate limit, missing key) we record anyway and transcribe the full WAV through
+  // /api/intake/transcribe when the patient stops.
+  let tokenPayload: { demoMode: boolean; token: string | null; model: string } = {
+    demoMode: true,
+    token: null,
+    model: "gemini-3.5-transcribe-live",
   };
+  try {
+    const tokenRes = await fetchWithTimeout("/api/live/token", {
+      method: "POST",
+      timeoutMs: 10000,
+    });
+    if (tokenRes.ok) {
+      tokenPayload = (await tokenRes.json()) as typeof tokenPayload;
+    }
+  } catch {
+    // Fall through to the server-side transcription fallback below.
+  }
 
   let collectedFinal = "";
   let liveFailed = false;

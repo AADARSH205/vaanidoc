@@ -50,6 +50,20 @@ export interface DoctorCopy {
   reviewedOnPrefix: string;
   printSummaryButton: string;
   downloadTxtButton: string;
+  provenanceNote: string;
+  voiceHeading: string;
+  voicePlay: string;
+  voiceLoading: string;
+  voiceUnavailable: string;
+  voiceBadge: string;
+  impactHeading: string;
+  impactAvgIntake: string;
+  impactFieldsCaptured: string;
+  impactFollowups: string;
+  impactTimeSaved: string;
+  impactEstimateNote: string;
+  judgeVoiceHint: string;
+  judgeVoiceCta: string;
 }
 
 const DOCTOR_COPY: Record<DoctorLanguage, DoctorCopy> = {
@@ -110,6 +124,22 @@ const DOCTOR_COPY: Record<DoctorLanguage, DoctorCopy> = {
     reviewedOnPrefix: "Reviewed on",
     printSummaryButton: "Print summary",
     downloadTxtButton: "Download .txt",
+    provenanceNote: "Every field is traced to the patient's exact words.",
+    voiceHeading: "Patient's own voice",
+    voicePlay: "Play original recording",
+    voiceLoading: "Loading voice clip...",
+    voiceUnavailable: "The voice clip could not be loaded.",
+    voiceBadge: "Voice saved",
+    impactHeading: "Measured intake",
+    impactAvgIntake: "Avg intake time",
+    impactFieldsCaptured: "Fields captured",
+    impactFollowups: "Follow-ups answered",
+    impactTimeSaved: "Clinician time saved*",
+    impactEstimateNote:
+      "*Measured intake time compared with a 4-minute manual history-taking baseline. An estimate, not a clinical claim.",
+    judgeVoiceHint:
+      "Hear it yourself: record a 10-second intake, then open it from this queue and play the patient's own voice.",
+    judgeVoiceCta: "Open patient intake",
   },
   hi: {
     queueTitle: "बाह्यरोगी जाँच सूची",
@@ -168,6 +198,22 @@ const DOCTOR_COPY: Record<DoctorLanguage, DoctorCopy> = {
     reviewedOnPrefix: "समीक्षा तिथि",
     printSummaryButton: "प्रिंट करें",
     downloadTxtButton: ".txt डाउनलोड",
+    provenanceNote: "हर जानकारी मरीज़ के मूल शब्दों से जोड़ी गई है.",
+    voiceHeading: "मरीज़ की अपनी आवाज़",
+    voicePlay: "मूल रिकॉर्डिंग चलाएँ",
+    voiceLoading: "आवाज़ लोड हो रही है...",
+    voiceUnavailable: "आवाज़ की क्लिप लोड नहीं हो सकी.",
+    voiceBadge: "आवाज़ सुरक्षित",
+    impactHeading: "मापा गया इनटेक",
+    impactAvgIntake: "औसत इनटेक समय",
+    impactFieldsCaptured: "दर्ज जानकारी",
+    impactFollowups: "उत्तर दिए फ़ॉलो-अप",
+    impactTimeSaved: "डॉक्टर का बचा समय*",
+    impactEstimateNote:
+      "*मापा गया इनटेक समय, 4 मिनट के मैन्युअल इतिहास-लेखन के आधार की तुलना में. यह अनुमान है, चिकित्सीय दावा नहीं.",
+    judgeVoiceHint:
+      "स्वयं सुनें: 10 सेकंड का इनटेक रिकॉर्ड करें, फिर इस सूची से खोलकर मरीज़ की अपनी आवाज़ चलाएँ.",
+    judgeVoiceCta: "मरीज़ इनटेक खोलें",
   },
   mr: {
     queueTitle: "बाह्यरुग्ण तपासणी यादी",
@@ -226,6 +272,22 @@ const DOCTOR_COPY: Record<DoctorLanguage, DoctorCopy> = {
     reviewedOnPrefix: "तपासणी दिनांक",
     printSummaryButton: "प्रिंट करा",
     downloadTxtButton: ".txt डाउनलोड",
+    provenanceNote: "प्रत्येक नोंद रुग्णाच्या मूळ शब्दांशी जोडलेली आहे.",
+    voiceHeading: "रुग्णाचा स्वतःचा आवाज",
+    voicePlay: "मूळ रेकॉर्डिंग ऐका",
+    voiceLoading: "आवाज लोड होत आहे...",
+    voiceUnavailable: "आवाजाची क्लिप लोड होऊ शकली नाही.",
+    voiceBadge: "आवाज जतन",
+    impactHeading: "मोजलेले इनटेक",
+    impactAvgIntake: "सरासरी इनटेक वेळ",
+    impactFieldsCaptured: "नोंदवलेली माहिती",
+    impactFollowups: "उत्तर दिलेले पुढील प्रश्न",
+    impactTimeSaved: "डॉक्टरांचा वाचलेला वेळ*",
+    impactEstimateNote:
+      "*मोजलेला इनटेक वेळ, 4 मिनिटांच्या स्वतः इतिहास घेण्याच्या आधाराशी तुलना. हा अंदाज आहे, वैद्यकीय दावा नाही.",
+    judgeVoiceHint:
+      "स्वतः ऐका: 10 सेकंदाचे इनटेक रेकॉर्ड करा, नंतर या यादीतून उघडून रुग्णाचा स्वतःचा आवाज ऐका.",
+    judgeVoiceCta: "रुग्ण इनटेक उघडा",
   },
 };
 

@@ -8,6 +8,7 @@ import { createSupabaseServiceClient } from "@/lib/db/supabase-server";
 import type {
   AuditLogRecord,
   ConsultationAnswerRecord,
+  ConsultationAudioPayload,
   ConsultationDetail,
   ConsultationRecord,
   ConsultationStatus,
@@ -137,6 +138,14 @@ export interface IntakeRepository {
     markReviewed: boolean
   ): Promise<ConsultationDetail>;
   appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_at">): Promise<void>;
+  saveIntakeAudio(id: string, tokenHash: string, audio: SaveIntakeAudioInput): Promise<void>;
+  getConsultationAudio(id: string, clinicId: string): Promise<ConsultationAudioPayload | null>;
+}
+
+export interface SaveIntakeAudioInput {
+  audioBase64: string;
+  mimeType: string;
+  durationMs: number;
 }
 
 const DEMO_DOCTOR_ID = "00000000-0000-4000-8000-00000000d0c1";
@@ -147,6 +156,7 @@ export class InMemoryDemoRepository implements IntakeRepository {
   private corrections = new Map<string, CorrectionRecord[]>();
   private notes = new Map<string, DoctorNoteRecord[]>();
   private doctors = new Map<string, DoctorProfileRecord>();
+  private audio = new Map<string, ConsultationAudioPayload>();
   public auditLogs: AuditLogRecord[] = [];
 
   constructor() {
@@ -309,6 +319,30 @@ export class InMemoryDemoRepository implements IntakeRepository {
     c.edited_transcript = transcript;
     c.updated_at = new Date().toISOString();
     return this.assembleDetail(c);
+  }
+
+  async saveIntakeAudio(
+    id: string,
+    tokenHash: string,
+    audio: SaveIntakeAudioInput
+  ): Promise<void> {
+    const c = this.getMutableDraft(id, tokenHash);
+    this.audio.set(id, {
+      audioBase64: audio.audioBase64,
+      mimeType: audio.mimeType,
+      durationMs: audio.durationMs,
+    });
+    c.intake_audio_duration_ms = audio.durationMs;
+    c.updated_at = new Date().toISOString();
+  }
+
+  async getConsultationAudio(
+    id: string,
+    clinicId: string
+  ): Promise<ConsultationAudioPayload | null> {
+    const c = this.consultations.get(id);
+    if (!c || c.clinic_id !== clinicId || c.status === "draft") return null;
+    return this.audio.get(id) ?? null;
   }
 
   async upsertAnswer(
@@ -727,6 +761,65 @@ export class SupabaseIntakeRepository implements IntakeRepository {
     const detail = await this.loadDetail(id);
     if (detail.session_token_hash !== tokenHash) throw new SessionUnauthorizedError();
     return detail;
+  }
+
+  async saveIntakeAudio(
+    id: string,
+    tokenHash: string,
+    audio: SaveIntakeAudioInput
+  ): Promise<void> {
+    await this.assertMutableDraft(id, tokenHash);
+    const client = this.db();
+    const { error: audioErr } = await client.from("consultation_audio").upsert(
+      {
+        consultation_id: id,
+        audio_base64: audio.audioBase64,
+        mime_type: audio.mimeType,
+        duration_ms: audio.durationMs,
+      },
+      { onConflict: "consultation_id" }
+    );
+    if (audioErr) throw new Error(`Failed saving intake audio: ${audioErr.message}`);
+
+    // Availability flag only; audio bytes stay out of list/detail payloads.
+    const { error: flagErr } = await client
+      .from("consultations")
+      .update({ intake_audio_duration_ms: audio.durationMs })
+      .eq("id", id);
+    if (flagErr) {
+      console.error(
+        `[VaaniDoc] intake audio saved but duration flag failed (apply migration 003): ${flagErr.message}`
+      );
+    }
+  }
+
+  async getConsultationAudio(
+    id: string,
+    clinicId: string
+  ): Promise<ConsultationAudioPayload | null> {
+    if (!UUID_REGEX.test(id)) return null;
+    const client = this.db();
+    const { data: meta, error: metaErr } = await client
+      .from("consultations")
+      .select("clinic_id, status")
+      .eq("id", id)
+      .maybeSingle();
+    if (metaErr) throw new Error(`Failed checking consultation audio access: ${metaErr.message}`);
+    if (!meta || meta.clinic_id !== clinicId || meta.status === "draft") return null;
+
+    const { data, error } = await client
+      .from("consultation_audio")
+      .select("audio_base64, mime_type, duration_ms")
+      .eq("consultation_id", id)
+      .maybeSingle();
+    if (error) throw new Error(`Failed loading consultation audio: ${error.message}`);
+    if (!data) return null;
+
+    return {
+      audioBase64: data.audio_base64,
+      mimeType: data.mime_type,
+      durationMs: data.duration_ms,
+    };
   }
 
   private async assertMutableDraft(id: string, tokenHash: string): Promise<ConsultationDetail> {

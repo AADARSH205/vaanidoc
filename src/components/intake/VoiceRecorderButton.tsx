@@ -12,6 +12,8 @@ interface VoiceRecorderButtonProps {
   language: PatientLanguage;
   copy: PatientCopy;
   onTranscriptReady: (transcript: string) => void | Promise<void>;
+  /** Optional: receives the captured WAV so the consultation can keep the patient's own voice. */
+  onAudioCaptured?: (audio: { wavBytes: Uint8Array; durationMs: number }) => void | Promise<void>;
   disabled?: boolean;
   showSampleChips?: boolean;
 }
@@ -28,6 +30,7 @@ export function VoiceRecorderButton({
   language,
   copy,
   onTranscriptReady,
+  onAudioCaptured,
   disabled,
   showSampleChips = false,
 }: VoiceRecorderButtonProps) {
@@ -166,6 +169,16 @@ export function VoiceRecorderButton({
       }
       setPhase("success");
       setInterimText(text.trim());
+      if (onAudioCaptured && result.wavBytes.byteLength > 0) {
+        try {
+          await onAudioCaptured({
+            wavBytes: result.wavBytes,
+            durationMs: Math.max(0, elapsedSeconds * 1000),
+          });
+        } catch {
+          // Saving the voice clip must never block the intake itself.
+        }
+      }
       await onTranscriptReady(text.trim());
       setPhase("ready");
       setInterimText("");

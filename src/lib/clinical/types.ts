@@ -103,6 +103,12 @@ export interface DoctorProfileRecord {
   created_at: string;
 }
 
+export interface ConsultationAudioPayload {
+  audioBase64: string;
+  mimeType: string;
+  durationMs: number;
+}
+
 export interface ConsultationRecord {
   id: string;
   consultation_code: string;
@@ -125,6 +131,8 @@ export interface ConsultationRecord {
   patient_confirmed_at: string | null;
   reviewed_at: string | null;
   reviewed_by: string | null;
+  /** Set when the patient's opening complaint recording was stored (see migration 003). */
+  intake_audio_duration_ms?: number | null;
   created_at: string;
   updated_at: string;
 }

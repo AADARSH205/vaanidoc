@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ChevronRight, LogOut, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, LogOut, Mic, Search } from "lucide-react";
 import type {
   ConsultationRecord,
   DoctorLanguage,
@@ -12,6 +12,7 @@ import type {
 } from "@/lib/clinical/types";
 import { isSyntheticDemoCode } from "@/lib/db/demo-seed-data";
 import { getQueueCardNarrative } from "@/lib/ai/doctor-queue-translator";
+import { computeIntakeImpact, formatIntakeDuration } from "@/lib/clinical/intake-metrics";
 import { getDoctorCopy } from "@/lib/i18n/doctor";
 import { formatClinicTimestamp } from "@/lib/format-date";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -122,6 +123,13 @@ export function DoctorDashboardClient({
     };
   }, [consultations]);
 
+  const impact = useMemo(() => computeIntakeImpact(consultations), [consultations]);
+
+  const showVoiceHint =
+    doctor.clinic_id === "judge-demo-clinic" &&
+    consultations.length > 0 &&
+    consultations.every((c) => !c.intake_audio_duration_ms);
+
   const clinicLabel =
     doctor.clinic_id === "default-clinic" ? "VaaniDoc Outpatient Clinic" : doctor.clinic_id;
 
@@ -193,6 +201,63 @@ export function DoctorDashboardClient({
             </p>
           </div>
         </section>
+
+        <section
+          aria-label={copy.impactHeading}
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5 space-y-3"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              {copy.impactHeading}
+            </h2>
+            <span className="text-xs text-[var(--text-muted)]">
+              {impact.measuredCount} {copy.shownInView.toLowerCase()}
+            </span>
+          </div>
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <dt className="text-xs text-[var(--text-muted)]">{copy.impactAvgIntake}</dt>
+              <dd className="text-lg sm:text-xl font-medium text-[var(--text-primary)] tabular-nums">
+                {impact.avgIntakeSeconds === null
+                  ? "—"
+                  : formatIntakeDuration(impact.avgIntakeSeconds)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-muted)]">{copy.impactFieldsCaptured}</dt>
+              <dd className="text-lg sm:text-xl font-medium text-[var(--pine-primary)] tabular-nums">
+                {impact.fieldsCapturedPct === null ? "—" : `${impact.fieldsCapturedPct}%`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-muted)]">{copy.impactFollowups}</dt>
+              <dd className="text-lg sm:text-xl font-medium text-[var(--text-primary)] tabular-nums">
+                {impact.avgFollowups === null ? "—" : impact.avgFollowups}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-muted)]">{copy.impactTimeSaved}</dt>
+              <dd className="text-lg sm:text-xl font-medium text-[var(--brand-primary)] tabular-nums">
+                {impact.estimatedMinutesSaved === null ? "—" : `${impact.estimatedMinutesSaved} min`}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-[11px] leading-snug text-[var(--text-muted)]">
+            {copy.impactEstimateNote}
+          </p>
+        </section>
+
+        {showVoiceHint && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--brand-tint-border)] bg-[var(--brand-tint)] px-4 py-3">
+            <p className="text-sm text-[var(--brand-accent-ink)]">{copy.judgeVoiceHint}</p>
+            <Link
+              href="/intake"
+              className="inline-flex min-h-[34px] items-center rounded-md bg-[var(--brand-primary)] px-3 py-1 text-xs font-medium text-white hover:bg-[var(--brand-primary-hover)] transition-colors"
+            >
+              {copy.judgeVoiceCta}
+            </Link>
+          </div>
+        )}
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -315,6 +380,13 @@ export function DoctorDashboardClient({
                         {synthetic && (
                           <span className="rounded-md bg-[var(--status-uncertain-bg)] border border-[var(--status-uncertain-border)] px-2 py-0.5 text-xs font-medium text-[var(--status-uncertain-ink)]">
                             {copy.syntheticBadge}
+                          </span>
+                        )}
+
+                        {Boolean(c.intake_audio_duration_ms) && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-tint)] border border-[var(--brand-tint-border)] px-2 py-0.5 text-xs font-medium text-[var(--brand-accent-ink)]">
+                            <Mic className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                            {copy.voiceBadge}
                           </span>
                         )}
 

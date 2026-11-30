@@ -25,3 +25,33 @@ export function getDemoDoctorCredentials(): { email: string; password: string } 
     password: process.env.DEMO_DOCTOR_PASSWORD?.trim() || "vaanidoc-demo-pass",
   };
 }
+
+/**
+ * Whether the deployed environment allows judge access at all. Demo Mode always does
+ * (synthetic clinic); Live Mode requires the explicit flag.
+ */
+export function isJudgeLoginRequested(): boolean {
+  return (
+    !getRuntimeMode().hasLiveSupabase ||
+    process.env.ENABLE_JUDGE_LOGIN?.trim().toLowerCase() === "true"
+  );
+}
+
+/**
+ * Whether judge access is both allowed and provisioned. Use this to render entry points,
+ * so a half-configured Live Mode never shows a button that resolves to a 503.
+ */
+export function isJudgeLoginEnabled(): boolean {
+  return isJudgeLoginRequested() && getJudgeDoctorCredentials() !== null;
+}
+
+/** Server-only judge credentials. Never pass these to a client component. */
+export function getJudgeDoctorCredentials(): { email: string; password: string } | null {
+  const mode = getRuntimeMode();
+  if (!mode.hasLiveSupabase) return getDemoDoctorCredentials();
+
+  const email = process.env.JUDGE_DOCTOR_EMAIL?.trim();
+  const password = process.env.JUDGE_DOCTOR_PASSWORD?.trim();
+  if (!email || !password) return null;
+  return { email, password };
+}

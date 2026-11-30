@@ -10,6 +10,8 @@ import type {
   StructuredSummary,
 } from "@/lib/clinical/types";
 
+export const JUDGE_DEMO_CODE_PREFIX = "JDG-";
+
 export const SYNTHETIC_DEMO_CODES = new Set([
   "VD-DEMO01",
   "VD-HN2074",
@@ -20,7 +22,10 @@ export const SYNTHETIC_DEMO_CODES = new Set([
 ]);
 
 export function isSyntheticDemoCode(code: string | null | undefined): boolean {
-  return Boolean(code && SYNTHETIC_DEMO_CODES.has(code));
+  return Boolean(
+    code &&
+      (SYNTHETIC_DEMO_CODES.has(code) || code.startsWith(JUDGE_DEMO_CODE_PREFIX))
+  );
 }
 
 export interface DemoConsultationSeed {
@@ -374,7 +379,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-01",
         patient_confirmed: true,
-        patient_confirmed_at: ts(15),
+        patient_confirmed_at: ts(13),
         reviewed_at: null,
         reviewed_by_demo: false,
         created_at: ts(15),
@@ -458,7 +463,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-02",
         patient_confirmed: true,
-        patient_confirmed_at: ts(28),
+        patient_confirmed_at: ts(26),
         reviewed_at: null,
         reviewed_by_demo: false,
         created_at: ts(28),
@@ -547,7 +552,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-03",
         patient_confirmed: true,
-        patient_confirmed_at: ts(42),
+        patient_confirmed_at: ts(40),
         reviewed_at: null,
         reviewed_by_demo: false,
         created_at: ts(42),
@@ -610,7 +615,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-04",
         patient_confirmed: true,
-        patient_confirmed_at: ts(65),
+        patient_confirmed_at: ts(63),
         reviewed_at: ts(58),
         reviewed_by_demo: true,
         created_at: ts(65),
@@ -693,7 +698,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-05",
         patient_confirmed: true,
-        patient_confirmed_at: ts(95),
+        patient_confirmed_at: ts(93),
         reviewed_at: ts(84),
         reviewed_by_demo: true,
         created_at: ts(95),
@@ -765,7 +770,7 @@ export function buildDemoSeedConsultations(baseNowMs = Date.now()): DemoConsulta
         ),
         idempotency_key: "demo-seed-key-06",
         patient_confirmed: true,
-        patient_confirmed_at: ts(110),
+        patient_confirmed_at: ts(108),
         reviewed_at: null,
         reviewed_by_demo: false,
         created_at: ts(110),

@@ -79,7 +79,7 @@ Mints a constrained, short-lived ephemeral token for browser WebSocket connectio
   ```
 
 ### 5. `POST /api/intake/transcribe`
-Fallback unary audio transcription (`gemini-3.5-flash-lite` with fallback `gemini-3.5-flash` / `gemini-4-hydrogen`) when live WebSocket streaming fails.
+Fallback unary audio transcription (`gemini-3.5-flash-lite` with fallback `gemini-3.6-flash` / `gemini-3.8-flash`) when live WebSocket streaming fails.
 
 - **Auth:** Required `vaanidoc_session` (active `draft`)
 - **Request Body:** `{ "audioBase64": "<base64 <= 10MB>", "mimeType": "audio/wav"|"audio/webm"|"audio/ogg"|"audio/mp4"|"audio/mpeg", "patientLanguage": "mr" | "hi" }`
@@ -193,3 +193,54 @@ Updates the doctor's saved `preferred_language` (`"en" | "hi" | "mr"`).
 - **Auth:** Authenticated clinic doctor
 - **Request Body:** `{ "preferredLanguage": "en" | "hi" | "mr" }`
 - **Responses:** `200 OK`: `{ "profile": { ... } }`; `400` / `401`.
+
+### 16. `POST /api/doctor/judge-login`
+One-click judge sign-in. Credentials are read from `JUDGE_DOCTOR_EMAIL` / `JUDGE_DOCTOR_PASSWORD` on the server and are never returned to the browser.
+
+Run `npm run seed:judge` first. It creates the isolated `judge-demo-clinic`, a dedicated judge account using those env values, and six synthetic `JDG-` consultations. The script refuses the primary clinician email/clinic and any clinic already containing non-judge data.
+
+- **Auth:** None in Demo Mode. In Live Mode requires `ENABLE_JUDGE_LOGIN=true` and both judge credentials; otherwise `403` (disabled) or `503` (not configured).
+- **Request Body:** none
+- **Responses:** `200 OK`: `{ "profile": { ... }, "demoMode": false }` with session cookies; `403` cross-origin/disabled; `503` judge sign-in failed.
+- **cURL:**
+  ```bash
+  curl -i -X POST https://<origin>/api/doctor/judge-login
+  ```
+
+### 17. `GET /api/health/gemini`
+Read-only model readiness probe. Calls Gemini `GET /v1beta/models/{id}` for each configured analysis, TTS, and live-transcription model. No generation, token minting, or database access.
+
+- **Auth:** None (rate-limited to 6 requests/minute per IP)
+- **Responses:**
+  - `200 OK`: `{ "ok": true, "configured": true, "checkedAt": "...", "models": [{ "model": "...", "purpose": "analysis", "ok": true, "httpStatus": 200, "latencyMs": 412 }] }`
+  - `503 Service Unavailable`: missing key or one or more model IDs unreachable; `models[].error` is `not_configured` | `model_not_found` | `auth_rejected` | `rate_limited` | `unreachable` | `unexpected_status`.
+- **cURL:**
+  ```bash
+  curl -i https://<origin>/api/health/gemini
+  ```
+
+### 18. `POST /api/intake/audio`
+Stores the patient's opening complaint recording against their own draft consultation, after consent. Audio is optional: a failure never blocks the intake, and the transcript remains the source of truth.
+
+- **Auth:** Patient intake session cookie
+- **Request Body:**
+  ```json
+  {
+    "consultationId": "uuid",
+    "audioBase64": "UklGR...",
+    "mimeType": "audio/wav",
+    "durationMs": 12400
+  }
+  ```
+- **Limits:** base64 payload ≤ 3.5 MB, `durationMs` ≤ 180000, rate-limited to 20 requests/minute per IP.
+- **Responses:** `204 No Content`; `400` invalid payload; `401` missing patient session; `409` consultation already submitted.
+
+### 19. `GET /api/doctor/consultations/[id]/audio`
+Streams the stored original recording to an authenticated clinician in the same clinic. Audio is private health information and is sent with `Cache-Control: private, no-store`.
+
+- **Auth:** Doctor session (clinic-scoped)
+- **Responses:** `200 OK` with `audio/wav` bytes; `404` when the case has no clip or belongs to another clinic; `401` unauthenticated.
+- **cURL:**
+  ```bash
+  curl -b doctor.cookies -o intake.wav https://<origin>/api/doctor/consultations/<id>/audio
+  ```

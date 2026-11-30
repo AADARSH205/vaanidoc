@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import {
+  DEMO_DOCTOR_ID,
   setDemoDoctorCookie,
   verifyDemoCredentials,
 } from "@/lib/auth/doctor-session";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
       if (!verifyDemoCredentials(body.email, body.password)) {
         return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
       }
-      const profile = await repo.getDoctorProfile("00000000-0000-4000-8000-00000000d0c1");
+      const profile = await repo.getDoctorProfile(DEMO_DOCTOR_ID);
       if (!profile) {
         return NextResponse.json({ error: "Demo doctor profile unavailable." }, { status: 500 });
       }

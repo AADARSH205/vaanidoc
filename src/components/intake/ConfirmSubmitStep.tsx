@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, ArrowLeft, Loader2, Volume2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, Mic, Volume2 } from "lucide-react";
 import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import { APPROVED_QUESTION_IDS } from "@/lib/clinical/question-bank";
 import type { PatientCopy } from "@/lib/i18n/patient";
@@ -12,6 +12,7 @@ interface ConfirmSubmitStepProps {
   language: PatientLanguage;
   copy: PatientCopy;
   onBackToEdit: () => void;
+  onBackToSpeak: () => void;
   onConfirmed: (consultationCode: string) => void;
 }
 
@@ -19,6 +20,7 @@ export function ConfirmSubmitStep({
   detail,
   copy,
   onBackToEdit,
+  onBackToSpeak,
   onConfirmed,
 }: ConfirmSubmitStepProps) {
   const [checked, setChecked] = useState(false);
@@ -167,6 +169,15 @@ export function ConfirmSubmitStep({
       </label>
 
       <div className="flex flex-col-reverse sm:flex-row gap-3">
+        <button
+          type="button"
+          onClick={onBackToSpeak}
+          className="min-h-[48px] sm:w-auto rounded-[10px] border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] px-5 py-2.5 text-sm font-medium text-[var(--status-uncertain-ink)] hover:opacity-90 flex items-center justify-center gap-2 cursor-pointer transition-opacity"
+        >
+          <Mic className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          {copy.voiceReRecordButton} / {copy.backToEditButton}
+        </button>
+
         <button
           type="button"
           onClick={onBackToEdit}

@@ -77,4 +77,32 @@ describe("startLiveTranscribeSession fallback resilience", () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/intake/transcribe");
     expect(fullResult).toBe("तीन दिवसांपासून ताप आणि घशात दुखत आहे.");
   });
+
+  it("still transcribes through the server fallback when live token minting fails", async () => {
+    connectMock.mockClear();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ transcript: "दोन दिवसांपासून खोकला आहे.", uncertainSegments: [] }),
+          { status: 200 }
+        )
+      );
+
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const handle = await startLiveTranscribeSession({
+      language: "mr",
+      onInterim: vi.fn(),
+      onFinalChunk: vi.fn(),
+    });
+
+    expect(connectMock).not.toHaveBeenCalled();
+
+    const result = await handle.finish(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/intake/transcribe");
+    expect(result).toBe("दोन दिवसांपासून खोकला आहे.");
+  });
 });

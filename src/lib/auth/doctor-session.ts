@@ -7,7 +7,7 @@ import { createSupabaseServerAuthClient } from "@/lib/db/supabase-server";
 import type { DoctorProfileRecord } from "@/lib/clinical/types";
 
 export const DEMO_DOCTOR_COOKIE = "vaanidoc_demo_doctor";
-const DEMO_DOCTOR_ID = "00000000-0000-4000-8000-00000000d0c1";
+export const DEMO_DOCTOR_ID = "00000000-0000-4000-8000-00000000d0c1";
 
 const globalAuth = globalThis as unknown as {
   __vaanidocEphemeralDemoSecret?: string;

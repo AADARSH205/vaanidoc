@@ -72,6 +72,9 @@ export interface PatientCopy {
   listenQuestionButton: string;
   listeningLoading: string;
   ttsUnavailableNote: string;
+  analyzingMessage: string;
+  call108: string;
+  call112: string;
   uncertaintyWarningTitle: string;
   confirmCheckbox: string;
   confirmSubmitButton: string;
@@ -183,6 +186,9 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     listenQuestionButton: "प्रश्न ऐका",
     listeningLoading: "आवाज तयार होत आहे...",
     ttsUnavailableNote: "आवाज सध्या सुरू होत नाही; कृपया वरचा मजकूर वाचून तपासा.",
+    analyzingMessage: "तुमचे शब्द समजून घेत आहोत…",
+    call108: "108 रुग्णवाहिकेला कॉल करा",
+    call112: "112 आपत्कालीन हेल्पलाइनला कॉल करा",
     uncertaintyWarningTitle: "कृपया ही अस्पष्ट माहिती नीट तपासा",
     confirmCheckbox: "मी वाचलेला सारांश माझ्या म्हणण्याप्रमाणे बरोबर आहे आणि तो डॉक्टरकडे पाठवायचा आहे.",
     confirmSubmitButton: "खात्री करून डॉक्टरांकडे पाठवा",
@@ -292,6 +298,9 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     listenQuestionButton: "सवाल सुनें",
     listeningLoading: "आवाज़ तैयार हो रही है...",
     ttsUnavailableNote: "अभी आवाज़ नहीं चल पा रही है; कृपया ऊपर लिखा पाठ पढ़ लें.",
+    analyzingMessage: "आपकी बात समझी जा रही है…",
+    call108: "108 एम्बुलेंस को कॉल करें",
+    call112: "112 आपातकालीन हेल्पलाइन पर कॉल करें",
     uncertaintyWarningTitle: "कृपया इस अस्पष्ट हिस्से को ध्यान से जाँचें",
     confirmCheckbox: "मैंने पढ़ा सारांश मेरे कहे अनुसार सही है और मैं इसे डॉक्टर को भेजना चाहता/चाहती हूँ.",
     confirmSubmitButton: "पुष्टि करके डॉक्टर को भेजें",
@@ -401,6 +410,9 @@ const PATIENT_COPY: Record<PatientLanguage, PatientCopy> = {
     listenQuestionButton: "Listen to question",
     listeningLoading: "Preparing audio...",
     ttsUnavailableNote: "Audio playback is unavailable right now; please read the summary above.",
+    analyzingMessage: "Analyzing your words…",
+    call108: "Call 108 ambulance",
+    call112: "Call 112 emergency helpline",
     uncertaintyWarningTitle: "Please check uncertain items carefully",
     confirmCheckbox: "I have reviewed this summary and confirm it matches what I want to share.",
     confirmSubmitButton: "Confirm and submit to doctor",

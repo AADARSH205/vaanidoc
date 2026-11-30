@@ -22,6 +22,7 @@ import { InteractiveIntakePreview } from "@/components/landing/InteractiveIntake
 
 interface LandingPageClientProps {
   isDemoMode: boolean;
+  judgeLoginEnabled?: boolean;
 }
 
 const LANG_OPTIONS: Array<{ id: PatientLanguage; label: string }> = [
@@ -30,7 +31,10 @@ const LANG_OPTIONS: Array<{ id: PatientLanguage; label: string }> = [
   { id: "hi", label: "हिन्दी" },
 ];
 
-export function LandingPageClient({ isDemoMode }: LandingPageClientProps) {
+export function LandingPageClient({
+  isDemoMode,
+  judgeLoginEnabled = false,
+}: LandingPageClientProps) {
   const [lang, setLang] = useState<PatientLanguage>("en");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const copy = getLandingCopy(lang);
@@ -82,6 +86,24 @@ export function LandingPageClient({ isDemoMode }: LandingPageClientProps) {
           </div>
         </div>
       </header>
+
+      {judgeLoginEnabled && (
+        <div className="border-b border-[var(--brand-tint-border)] bg-[var(--brand-tint)] print:hidden">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-8">
+            <p className="text-xs text-[var(--brand-accent-ink)] sm:text-sm">
+              <span className="font-semibold">Hackathon judges:</span> open the demo clinic
+              instantly — no password needed.
+            </p>
+            <Link
+              href="/doctor/login#judge-access"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md bg-[var(--brand-primary)] px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-[var(--brand-primary-hover)]"
+            >
+              Judge access
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-10 sm:py-16 space-y-16">
         {/* Hero + Live Interactive Walkthrough */}

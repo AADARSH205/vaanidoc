@@ -186,7 +186,9 @@ export function sanitizeAnalysisResult(
   if (
     raw.next_question_id &&
     (APPROVED_QUESTION_IDS as readonly string[]).includes(raw.next_question_id) &&
-    !answeredSet.has(raw.next_question_id as QuestionId)
+    !answeredSet.has(raw.next_question_id as QuestionId) &&
+    // Never re-ask a topic already reported, denied, or marked unknown
+    structuredSummary[raw.next_question_id as QuestionId].status === "not_reported"
   ) {
     nextQuestionId = raw.next_question_id as QuestionId;
   } else {

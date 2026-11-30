@@ -3,18 +3,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Lock, Sparkles } from "lucide-react";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
 
 interface DoctorLoginFormProps {
   isDemoMode: boolean;
+  judgeLoginEnabled?: boolean;
   demoEmail?: string;
   demoPassword?: string;
 }
 
 export function DoctorLoginForm({
   isDemoMode,
+  judgeLoginEnabled = false,
   demoEmail = "",
   demoPassword = "",
 }: DoctorLoginFormProps) {
@@ -24,25 +26,47 @@ export function DoctorLoginForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function completeLogin(res: Response) {
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(json.error || "Sign-in failed");
+      return;
+    }
+    router.push("/doctor");
+    router.refresh();
+  }
+
+  async function performLogin(loginEmail: string, loginPassword: string) {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/doctor/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(json.error || "Sign-in failed");
-        return;
-      }
-      router.push("/doctor");
-      router.refresh();
+      await completeLogin(res);
     } catch {
       setError("Network error while signing in");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await performLogin(email, password);
+  }
+
+  async function handleJudgeAccess() {
+    // Credentials are resolved server-side; the browser never receives them.
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/doctor/judge-login", { method: "POST" });
+      await completeLogin(res);
+    } catch {
+      setError("Network error while opening the judge clinic");
     } finally {
       setLoading(false);
     }
@@ -80,6 +104,19 @@ export function DoctorLoginForm({
             <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
               {error}
             </div>
+          )}
+
+          {judgeLoginEnabled && (
+            <button
+              id="judge-access"
+              type="button"
+              onClick={handleJudgeAccess}
+              disabled={loading}
+              className="w-full scroll-mt-24 min-h-[46px] rounded-[10px] border border-[var(--brand-tint-border)] bg-[var(--brand-tint)] px-5 py-2.5 text-base font-medium text-[var(--brand-accent-ink)] hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer transition-opacity"
+            >
+              <Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              {loading ? "Opening demo clinic…" : "Judge / Demo 1-click access"}
+            </button>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">

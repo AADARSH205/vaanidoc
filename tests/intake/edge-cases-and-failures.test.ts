@@ -148,5 +148,6 @@ describe("Patient & system edge cases (permissions, noise, timeouts, network, sa
     expect(isSyntheticDemoCode("VD-DEMO01")).toBe(true);
     expect(isSyntheticDemoCode("VD-HN2074")).toBe(true);
     expect(isSyntheticDemoCode("VD-REAL99")).toBe(false);
+    expect(isSyntheticDemoCode("JDG-DEMO01")).toBe(true);
   });
 });

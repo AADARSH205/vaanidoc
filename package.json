@@ -2,6 +2,15 @@
   "name": "vaanidoc",
   "version": "0.1.0",
   "private": true,
+  "keywords": [
+    "vaanidoc",
+    "wispr",
+    "wispr-flow",
+    "voice-intake",
+    "healthcare",
+    "marathi",
+    "hindi"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seed:doctor": "node --env-file=.env.local node_modules/.bin/tsx scripts/seed-doctor.ts",
-    "seed:demo": "node --env-file=.env.local node_modules/.bin/tsx scripts/seed-demo-consultations.ts"
+    "seed:demo": "node --env-file=.env.local node_modules/.bin/tsx scripts/seed-demo-consultations.ts",
+    "seed:judge": "node --env-file=.env.local node_modules/.bin/tsx scripts/seed-judge-demo.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Download,
   FileText,
   History,
@@ -29,6 +30,8 @@ import type {
 import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
+import { WisprFlowBadge } from "@/components/WisprFlowBadge";
+import { PatientVoicePlayer } from "@/components/doctor/PatientVoicePlayer";
 
 interface ConsultationDetailViewProps {
   initialDoctor: DoctorProfileRecord;
@@ -60,6 +63,7 @@ export function ConsultationDetailView({
   const [langError, setLangError] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [noteSavedToast, setNoteSavedToast] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
 
   const synthetic = isSyntheticDemoCode(detail.consultation_code);
   const copy = getDoctorCopy(doctor.preferred_language);
@@ -111,6 +115,41 @@ export function ConsultationDetailView({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  const quickScanFields = useMemo(
+    () => [
+      { label: "Chief complaint", field: preferredSummary.fields.main_concern },
+      { label: "Timeline / duration", field: preferredSummary.fields.duration },
+      { label: "Current medications", field: preferredSummary.fields.current_medications },
+      { label: "Allergies", field: preferredSummary.fields.allergies },
+    ],
+    [preferredSummary]
+  );
+
+  const redFlagText = detail.emergency_flag_detected
+    ? copy.urgentBannerTitle
+    : copy.fieldStatuses.not_reported;
+
+  async function handleCopyForEhr() {
+    const summaryText = [
+      `VaaniDoc Quick Scan — ${detail.consultation_code}`,
+      "Patient-reported intake — not a medical diagnosis.",
+      ...quickScanFields.map(
+        (item) => `${item.label}: ${item.field.value ?? copy.fieldStatuses.not_reported}`
+      ),
+      `Red flags: ${redFlagText}`,
+      ...(detail.uncertain_segments.length > 0
+        ? [`Unclear segments: ${detail.uncertain_segments.map((s) => s.text).join("; ")}`]
+        : []),
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
   }
 
   const fieldCounts = useMemo(() => {
@@ -188,7 +227,7 @@ export function ConsultationDetailView({
     <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)]">
       {isDemoMode && <DemoModeBanner />}
 
-      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+      <header className="print:hidden border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -270,15 +309,89 @@ export function ConsultationDetailView({
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 py-6 sm:py-8 grid gap-6 lg:grid-cols-12 items-start">
         <div className="lg:col-span-7 space-y-6">
+          <section className="opd-print rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-[var(--brand-primary)]">Doctor OPD quick scan</p>
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                  Quick Scan (60-Sec Summary)
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Patient-reported intake — not a diagnosis. {detail.consultation_code}
+                </p>
+                <p className="text-xs font-medium text-[var(--brand-primary)]">
+                  {copy.provenanceNote}
+                </p>
+              </div>
+              <div className="print:hidden flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyForEhr}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
+                >
+                  <Copy className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
+                  {copyState === "copied" ? "Copied" : copyState === "error" ? "Copy failed" : "Copy for EHR"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer transition-colors"
+                >
+                  <Printer className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
+                  Print OPD Slip
+                </button>
+              </div>
+            </div>
+
+            <dl className="grid gap-2 sm:grid-cols-2">
+              {quickScanFields.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"
+                >
+                  <dt className="text-xs font-medium text-[var(--text-muted)]">{item.label}</dt>
+                  <dd className="space-y-1">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      {item.field.value ?? copy.fieldStatuses.not_reported}
+                    </p>
+                    {item.field.source_quote && (
+                      <p className="text-[11px] leading-snug text-[var(--text-muted)] line-clamp-2">
+                        &ldquo;{item.field.source_quote}&rdquo;
+                      </p>
+                    )}
+                  </dd>
+                </div>
+              ))}
+              <div
+                className={`rounded-lg border px-3 py-2 ${
+                  detail.emergency_flag_detected
+                    ? "border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                }`}
+              >
+                <dt className="text-xs font-medium text-[var(--text-muted)]">Red flags</dt>
+                <dd
+                  className={`text-sm font-medium ${
+                    detail.emergency_flag_detected
+                      ? "text-[var(--status-emergency-ink)]"
+                      : "text-[var(--text-primary)]"
+                  }`}
+                >
+                  {redFlagText}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
           {synthetic && (
-            <div className="rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--status-uncertain-ink)] flex items-start gap-2.5">
+            <div className="print:hidden rounded-xl border border-[var(--status-uncertain-border)] bg-[var(--status-uncertain-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--status-uncertain-ink)] flex items-start gap-2.5">
               <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
               <span>{copy.syntheticNotice}</span>
             </div>
           )}
 
           {langError && (
-            <div role="alert" className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
+            <div role="alert" className="print:hidden rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] px-4 py-3 text-sm text-[var(--status-emergency-ink)]">
               {langError}
             </div>
           )}
@@ -286,7 +399,7 @@ export function ConsultationDetailView({
           {detail.emergency_flag_detected && (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] p-4 text-[var(--status-emergency-ink)] flex items-start gap-3"
+              className="print:hidden rounded-xl border border-[var(--status-emergency-border)] bg-[var(--status-emergency-bg)] p-4 text-[var(--status-emergency-ink)] flex items-start gap-3"
             >
               <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />
               <div className="text-sm">
@@ -295,6 +408,14 @@ export function ConsultationDetailView({
               </div>
             </div>
           )}
+
+          <details open className="group print:hidden space-y-6">
+            <summary className="cursor-pointer list-none rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] transition-colors">
+              Full consultation detail
+              <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
+                (original words, answers, corrections)
+              </span>
+            </summary>
 
           <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-4">
             <div className="border-b border-[var(--border-hairline)] pb-3 space-y-1.5">
@@ -389,6 +510,13 @@ export function ConsultationDetailView({
               {copy.originalWordsHeading}
             </h2>
 
+            <PatientVoicePlayer
+              consultationId={detail.id}
+              durationMs={detail.intake_audio_duration_ms ?? null}
+              patientLanguage={detail.patient_language}
+              copy={copy}
+            />
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1">
                 <span className="text-xs font-medium text-[var(--text-muted)] block">
@@ -462,13 +590,15 @@ export function ConsultationDetailView({
               </div>
             )}
           </section>
+          </details>
         </div>
 
-        <aside className="lg:col-span-5 rounded-2xl border border-[var(--doctor-border)] border-t-[3px] border-t-[var(--brand-primary)] bg-[var(--doctor-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5">
+        <aside className="print:hidden lg:col-span-5 rounded-2xl border border-[var(--doctor-border)] border-t-[3px] border-t-[var(--brand-primary)] bg-[var(--doctor-surface)] p-5 sm:p-6 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-5">
           <div className="border-b border-[var(--doctor-border)] pb-3 space-y-1">
             <p className="text-xs font-medium text-[var(--brand-primary)]">
               {copy.clinicianEyebrow}
             </p>
+            <WisprFlowBadge />
             <h2 className="text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-[var(--brand-primary)]" strokeWidth={1.5} aria-hidden="true" />
               {copy.clinicalNotesHeading}

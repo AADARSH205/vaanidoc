@@ -7,8 +7,10 @@ import type { ConsultationDetail, PatientLanguage } from "@/lib/clinical/types";
 import type { FormattedNextQuestion } from "@/lib/ai/intake-coordinator";
 import { getPatientCopy } from "@/lib/i18n/patient";
 import { fetchWithTimeout, RequestTimeoutError } from "@/lib/http/fetch-with-timeout";
+import { uint8ToBase64 } from "@/lib/audio/pcm-recorder";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { BrandMark } from "@/components/BrandMark";
+import { WisprFlowBadge } from "@/components/WisprFlowBadge";
 import { VoiceRecorderButton } from "@/components/intake/VoiceRecorderButton";
 import { EmergencyAlertBanner } from "@/components/intake/EmergencyAlertBanner";
 import { ReviewEditStep } from "@/components/intake/ReviewEditStep";
@@ -143,6 +145,31 @@ export function PatientIntakeFlow({
       setError(mapErrorMessage(err));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  /**
+   * Keeps the opening complaint recording so the clinician can hear the patient's
+   * own words later. Best-effort: a failed upload must never block the intake.
+   */
+  async function persistIntakeAudio(
+    consultationId: string,
+    audio: { wavBytes: Uint8Array; durationMs: number }
+  ) {
+    try {
+      await fetchWithTimeout("/api/intake/audio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        timeoutMs: 20_000,
+        body: JSON.stringify({
+          consultationId,
+          audioBase64: uint8ToBase64(audio.wavBytes),
+          mimeType: "audio/wav",
+          durationMs: audio.durationMs,
+        }),
+      });
+    } catch {
+      // Voice clip is an enhancement; the transcript remains the source of truth.
     }
   }
 
@@ -404,6 +431,23 @@ export function PatientIntakeFlow({
           </div>
         )}
 
+        {submitting && step !== "language" && step !== "submitted" && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-medium text-[var(--text-secondary)]"
+          >
+            <span className="waveform" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>{copy.analyzingMessage}</span>
+          </div>
+        )}
+
         {step === "language" && (
           <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[0_1px_3px_rgba(17,24,39,0.04)] space-y-6 animate-enter">
             <div className="space-y-2">
@@ -518,7 +562,13 @@ export function PatientIntakeFlow({
               disabled={submitting}
               showSampleChips
               onTranscriptReady={handleInitialTranscript}
+              onAudioCaptured={
+                detail ? (audio) => persistIntakeAudio(detail.id, audio) : undefined
+              }
             />
+            <div className="flex justify-center">
+              <WisprFlowBadge />
+            </div>
           </section>
         )}
 
@@ -701,6 +751,7 @@ export function PatientIntakeFlow({
             language={language}
             copy={copy}
             onBackToEdit={() => setStep("review")}
+            onBackToSpeak={() => setStep("voice")}
             onConfirmed={handleConfirmedReceipt}
           />
         )}

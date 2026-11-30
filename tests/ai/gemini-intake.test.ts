@@ -87,6 +87,50 @@ describe("Gemini AI safety guardrails & Demo analyzer", () => {
     expect(sanitized.englishTranslation.toLowerCase()).not.toContain("diagnosed with");
   });
 
+  it("never asks a follow-up about a topic already reported, denied, or unknown", () => {
+    const sanitized = sanitizeAnalysisResult(
+      {
+        english_translation: "Three days of fever with cough.",
+        patient_language_summary: "तीन दिवसांपासून ताप आणि खोकला आहे.",
+        uncertain_segments: [],
+        emergency_red_flag: false,
+        structured_fields: {
+          main_concern: {
+            status: "reported",
+            value: "Fever",
+            source_ref: "initial_transcript",
+            source_quote: "ताप",
+            uncertain: false,
+            uncertainty_note: null,
+          },
+          associated_symptoms: {
+            status: "reported",
+            value: "Cough",
+            source_ref: "initial_transcript",
+            source_quote: "खोकला",
+            uncertain: false,
+            uncertainty_note: null,
+          },
+          allergies: {
+            status: "no",
+            value: null,
+            source_ref: "question:allergies",
+            source_quote: "नाही",
+            uncertain: false,
+            uncertainty_note: null,
+          },
+        },
+        next_question_id: "associated_symptoms",
+      },
+      [],
+      "mr"
+    );
+
+    expect(sanitized.nextQuestionId).not.toBe("associated_symptoms");
+    expect(sanitized.nextQuestionId).not.toBe("allergies");
+    expect(sanitized.nextQuestionId).toBe("symptom_location");
+  });
+
   it("handles code-switched Marathi/Hindi/English, tri-state answers, and clears emergency flag on correction", async () => {
     delete process.env.GEMINI_API_KEY;
 
